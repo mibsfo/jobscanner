@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>JobScanner</title>
+  <meta name="theme-color" content="#f5f5f7">
+  <script>
+    // Apply the saved theme before first paint (light is the default).
+    try { const t = localStorage.getItem("js-theme"); if (t === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="/vendor/phosphor/regular.css">
+  <link rel="stylesheet" href="/vendor/phosphor/fill.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Main">
+      <div class="brand"><span class="brand-mark"><i class="ph-fill ph-briefcase"></i></span>JobScanner</div>
+      <nav class="nav" id="nav"></nav>
+      <div class="sidebar-foot">
+        <span id="last-scan"></span>
+        <button class="icon-btn" id="theme-toggle" aria-label="Switch theme"><i class="ph ph-moon"></i></button>
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <div class="mobile-head">
+        <div class="brand"><span class="brand-mark"><i class="ph-fill ph-briefcase"></i></span>JobScanner</div>
+        <button class="icon-btn" id="theme-toggle-m" aria-label="Switch theme"><i class="ph ph-moon"></i></button>
+      </div>
+      <div id="view"></div>
+    </main>
+  </div>
+  <nav class="mobile-bar" id="mobile-bar" aria-label="Main"></nav>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

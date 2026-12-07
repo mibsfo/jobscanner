@@ -1,0 +1,2 @@
+{"jobs": [{"id": "a1", "title": "Principal Engineer", "jobUrl": "https://jobs.ashbyhq.com/acme/a1", "location": "Chicago", "isRemote": true, "publishedAt": "2026-11-30T00:00:00Z", "isListed": true},
+          {"id": "a2", "title": "Hidden Role", "jobUrl": "https://jobs.ashbyhq.com/acme/a2", "location": "Chicago", "isListed": false}]}

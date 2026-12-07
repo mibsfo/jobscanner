@@ -1,0 +1,166 @@
+"""Daily scan scheduling.
+
+Two ways, both guarded by `schedule.min_hours_between` so they never double up:
+  * built-in: `jobscanner serve` runs the scan at the set time while it's running, and catches up
+    on start if a scheduled run was missed.
+  * system: `jobscanner schedule install` writes a launchd agent (macOS) or a systemd user timer
+    (Linux). Both run a missed scan after the computer wakes. Falls back to cron elsewhere.
+"""
+from __future__ import annotations
+
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from . import config
+
+LABEL = "io.github.jobscanner.scan"
+PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
+SYSTEMD_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "systemd" / "user"
+UNIT = "jobscanner-scan"
+
+
+# --------------------------------------------------------------------------- built-in
+def _due(schedule: dict, last_started: datetime | None, now: datetime) -> bool:
+    """True when today's scheduled time has passed and no scan has started since then."""
+    hh, mm = (int(x) for x in schedule["time"].split(":"))
+    slot = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    if now < slot:
+        slot -= timedelta(days=1)          # the most recent slot is yesterday's
+    return last_started is None or last_started < slot
+
+
+def _last_started() -> datetime | None:
+    from . import repo
+    runs = repo.list_runs(1)
+    if not runs:
+        return None
+    dt = datetime.fromisoformat(str(runs[0]["started_at"]).replace("Z", "+00:00"))
+    return dt.astimezone().replace(tzinfo=None)
+
+
+def start_builtin(poll_seconds: int = 60) -> threading.Thread | None:
+    if config.IS_CLOUD:
+        return None
+
+    def loop():
+        from . import repo
+        from .scanner import run_scan
+        while True:
+            try:
+                sched = repo.get_settings()["schedule"]
+                if sched.get("builtin") and _due(sched, _last_started(), datetime.now()):
+                    run_scan("schedule", log=lambda *_: None)
+            except Exception as e:  # never kill the server over a scan
+                print(f"scheduler: {type(e).__name__}: {e}", file=sys.stderr)
+            time.sleep(poll_seconds)
+
+    t = threading.Thread(target=loop, name="jobscanner-scheduler", daemon=True)
+    t.start()
+    return t
+
+
+# --------------------------------------------------------------------------- system units
+def command() -> list[str]:
+    """How the OS should invoke a scan: the ./jobscanner wrapper, the installed command, or python -m."""
+    if os.environ.get("JOBSCANNER_CMD"):
+        return [os.environ["JOBSCANNER_CMD"], "scan", "--scheduled"]
+    exe = shutil.which("jobscanner")
+    if exe:
+        return [exe, "scan", "--scheduled"]
+    return [sys.executable, "-m", "jobscanner", "scan", "--scheduled"]
+
+
+def backend() -> str:
+    if sys.platform == "darwin":
+        return "launchd"
+    if sys.platform.startswith("linux") and shutil.which("systemctl"):
+        return "systemd"
+    return "cron"
+
+
+def _plist(hh: int, mm: int) -> str:
+    args = "".join(f"\n    <string>{a}</string>" for a in command())
+    log = config.LOG_DIR / "scan.log"
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>{LABEL}</string>
+  <key>ProgramArguments</key>
+  <array>{args}
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict><key>JOBSCANNER_HOME</key><string>{config.HOME}</string></dict>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>{hh}</integer><key>Minute</key><integer>{mm}</integer></dict>
+  <key>StandardOutPath</key><string>{log}</string>
+  <key>StandardErrorPath</key><string>{log}</string>
+</dict>
+</plist>
+"""
+
+
+def install(time_hhmm: str) -> str:
+    hh, mm = (int(x) for x in time_hhmm.split(":"))
+    config.LOG_DIR.mkdir(parents=True, exist_ok=True)
+    b = backend()
+    if b == "launchd":
+        PLIST.parent.mkdir(parents=True, exist_ok=True)
+        uid = os.getuid()
+        subprocess.run(["launchctl", "bootout", f"gui/{uid}/{LABEL}"], capture_output=True)
+        PLIST.write_text(_plist(hh, mm))
+        r = subprocess.run(["launchctl", "bootstrap", f"gui/{uid}", str(PLIST)], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError(f"launchctl bootstrap failed: {r.stderr.strip()}")
+        return f"launchd agent {PLIST} runs daily at {time_hhmm} (and after wake if missed)"
+    if b == "systemd":
+        SYSTEMD_DIR.mkdir(parents=True, exist_ok=True)
+        (SYSTEMD_DIR / f"{UNIT}.service").write_text(
+            "[Unit]\nDescription=JobScanner daily scan\n\n[Service]\nType=oneshot\n"
+            f"Environment=JOBSCANNER_HOME={config.HOME}\nExecStart={shlex.join(command())}\n")
+        (SYSTEMD_DIR / f"{UNIT}.timer").write_text(
+            f"[Unit]\nDescription=Run JobScanner daily\n\n[Timer]\nOnCalendar=*-*-* {hh:02d}:{mm:02d}:00\n"
+            "Persistent=true\n\n[Install]\nWantedBy=timers.target\n")
+        subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
+        subprocess.run(["systemctl", "--user", "enable", "--now", f"{UNIT}.timer"], check=True)
+        return f"systemd user timer {UNIT}.timer runs daily at {time_hhmm} (Persistent=true catches up after sleep)"
+    line = f"{mm} {hh} * * * JOBSCANNER_HOME={shlex.quote(str(config.HOME))} {shlex.join(command())} >> {shlex.quote(str(config.LOG_DIR / 'scan.log'))} 2>&1"
+    current = subprocess.run(["crontab", "-l"], capture_output=True, text=True).stdout.splitlines()
+    keep = [l for l in current if "jobscanner" not in l.lower() or "scan" not in l]
+    subprocess.run(["crontab", "-"], input="\n".join(keep + [line]) + "\n", text=True, check=True)
+    return f"cron: {line}"
+
+
+def uninstall() -> str:
+    b = backend()
+    if b == "launchd":
+        subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}"], capture_output=True)
+        PLIST.unlink(missing_ok=True)
+        return "Removed the launchd agent."
+    if b == "systemd":
+        subprocess.run(["systemctl", "--user", "disable", "--now", f"{UNIT}.timer"], capture_output=True)
+        for ext in ("timer", "service"):
+            (SYSTEMD_DIR / f"{UNIT}.{ext}").unlink(missing_ok=True)
+        return "Removed the systemd timer."
+    current = subprocess.run(["crontab", "-l"], capture_output=True, text=True).stdout.splitlines()
+    keep = [l for l in current if "jobscanner" not in l.lower() or "scan" not in l]
+    subprocess.run(["crontab", "-"], input="\n".join(keep) + "\n", text=True, check=True)
+    return "Removed the cron entry."
+
+
+def status() -> str:
+    b = backend()
+    if b == "launchd":
+        return f"launchd: {'installed' if PLIST.exists() else 'not installed'} ({PLIST})"
+    if b == "systemd":
+        timer = SYSTEMD_DIR / f"{UNIT}.timer"
+        return f"systemd: {'installed' if timer.exists() else 'not installed'} ({timer})"
+    current = subprocess.run(["crontab", "-l"], capture_output=True, text=True).stdout
+    return "cron: installed" if "jobscanner" in current.lower() else "cron: not installed"

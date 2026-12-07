@@ -1,0 +1,281 @@
+{
+  "version": 1,
+  "description": "Verified company job boards offered by the setup wizard. Add entries by pull request; see docs/adding-companies.md.",
+  "groups": [
+    {
+      "group": "Large consulting firms (US)",
+      "companies": [
+        {
+          "slug": "deloitte",
+          "name": "Deloitte",
+          "category": "big",
+          "ats_type": "avature",
+          "config": {
+            "base": "https://apply.deloitte.com/en_US/careers"
+          },
+          "board_url": "https://apply.deloitte.com/en_US/careers/SearchJobs"
+        },
+        {
+          "slug": "kpmg",
+          "name": "KPMG",
+          "category": "big",
+          "ats_type": "kpmg",
+          "config": {},
+          "board_url": "https://www.kpmguscareers.com/job-search/"
+        },
+        {
+          "slug": "pwc",
+          "name": "PwC",
+          "category": "big",
+          "ats_type": "workday",
+          "config": {
+            "host": "pwc.wd3.myworkdayjobs.com",
+            "tenant": "pwc",
+            "site": "US_Experienced_Careers"
+          },
+          "board_url": "https://pwc.wd3.myworkdayjobs.com/US_Experienced_Careers"
+        },
+        {
+          "slug": "ey",
+          "name": "EY",
+          "category": "big",
+          "ats_type": "ey",
+          "config": {},
+          "board_url": "https://careers.ey.com/ey/search/"
+        },
+        {
+          "slug": "ibm-consulting",
+          "name": "IBM Consulting",
+          "category": "big",
+          "ats_type": "ibm",
+          "config": {
+            "extra_keywords": [
+              "Business Sales & Delivery Leader",
+              "Associate Partner",
+              "Executive Partner",
+              "Client Technical Leader"
+            ]
+          },
+          "board_url": "https://www.ibm.com/careers/search"
+        },
+        {
+          "slug": "mckinsey",
+          "name": "McKinsey",
+          "category": "big",
+          "ats_type": "mckinsey",
+          "config": {
+            "extra_keywords": [
+              "Tech & AI",
+              "QuantumBlack",
+              "expert associate partner",
+              "Distinguished Engineer"
+            ]
+          },
+          "board_url": "https://www.mckinsey.com/careers/search-jobs"
+        },
+        {
+          "slug": "bcg",
+          "name": "BCG",
+          "category": "big",
+          "ats_type": "bcg",
+          "config": {
+            "extra_keywords": [
+              "Platinion",
+              "BCG X",
+              "Vantage",
+              "BCG Fed"
+            ]
+          },
+          "board_url": "https://careers.bcg.com/global/en/search-results"
+        },
+        {
+          "slug": "bain",
+          "name": "Bain",
+          "category": "big",
+          "ats_type": "manual",
+          "config": {},
+          "board_url": "https://www.bain.com/careers/find-a-role/",
+          "note": "Bain's site blocks automated access (HTTP 403), so it is listed as a link to check by hand. The bain reader is still available if that changes."
+        },
+        {
+          "slug": "booz-allen",
+          "name": "Booz Allen",
+          "category": "big",
+          "ats_type": "workday",
+          "config": {
+            "host": "bah.wd1.myworkdayjobs.com",
+            "tenant": "bah",
+            "site": "BAH_Jobs"
+          },
+          "board_url": "https://bah.wd1.myworkdayjobs.com/BAH_Jobs"
+        },
+        {
+          "slug": "guidehouse",
+          "name": "Guidehouse",
+          "category": "big",
+          "ats_type": "workday",
+          "config": {
+            "host": "guidehouse.wd1.myworkdayjobs.com",
+            "tenant": "guidehouse",
+            "site": "External"
+          },
+          "board_url": "https://guidehouse.wd1.myworkdayjobs.com/External"
+        },
+        {
+          "slug": "accenture",
+          "name": "Accenture",
+          "category": "big",
+          "ats_type": "manual",
+          "config": {},
+          "board_url": "https://www.accenture.com/us-en/careers/jobsearch"
+        }
+      ]
+    },
+    {
+      "group": "Government digital services firms",
+      "companies": [
+        {
+          "slug": "steampunk",
+          "name": "Steampunk",
+          "category": "boutique",
+          "ats_type": "icims",
+          "config": {
+            "subdomain": "careers-steampunk"
+          },
+          "board_url": "https://careers-steampunk.icims.com/jobs/search"
+        },
+        {
+          "slug": "oddball",
+          "name": "Oddball",
+          "category": "boutique",
+          "ats_type": "greenhouse",
+          "config": {
+            "slug": "oddball"
+          },
+          "board_url": "https://job-boards.greenhouse.io/oddball"
+        },
+        {
+          "slug": "skylight",
+          "name": "Skylight",
+          "category": "boutique",
+          "ats_type": "greenhouse",
+          "config": {
+            "slug": "skylighthq"
+          },
+          "board_url": "https://job-boards.greenhouse.io/skylighthq"
+        },
+        {
+          "slug": "nava",
+          "name": "Nava PBC",
+          "category": "boutique",
+          "ats_type": "greenhouse",
+          "config": {
+            "slug": "navapbc"
+          },
+          "board_url": "https://job-boards.greenhouse.io/navapbc"
+        },
+        {
+          "slug": "excella",
+          "name": "Excella",
+          "category": "boutique",
+          "ats_type": "greenhouse",
+          "config": {
+            "slug": "excella"
+          },
+          "board_url": "https://job-boards.greenhouse.io/excella"
+        },
+        {
+          "slug": "raft",
+          "name": "Raft",
+          "category": "boutique",
+          "ats_type": "greenhouse",
+          "config": {
+            "slug": "raft"
+          },
+          "board_url": "https://job-boards.greenhouse.io/raft"
+        },
+        {
+          "slug": "rise8",
+          "name": "Rise8",
+          "category": "boutique",
+          "ats_type": "greenhouse",
+          "config": {
+            "slug": "rise8"
+          },
+          "board_url": "https://job-boards.greenhouse.io/rise8"
+        },
+        {
+          "slug": "coefficient",
+          "name": "Coefficient",
+          "category": "boutique",
+          "ats_type": "greenhouse",
+          "config": {
+            "slug": "coefficient"
+          },
+          "board_url": "https://job-boards.greenhouse.io/coefficient"
+        },
+        {
+          "slug": "agile-six",
+          "name": "Agile Six",
+          "category": "boutique",
+          "ats_type": "greenhouse",
+          "config": {
+            "slug": "agilesix"
+          },
+          "board_url": "https://job-boards.greenhouse.io/agilesix"
+        },
+        {
+          "slug": "civicactions",
+          "name": "CivicActions",
+          "category": "boutique",
+          "ats_type": "greenhouse",
+          "config": {
+            "slug": "civicactions"
+          },
+          "board_url": "https://job-boards.greenhouse.io/civicactions"
+        },
+        {
+          "slug": "bellese",
+          "name": "Bellese",
+          "category": "boutique",
+          "ats_type": "lever",
+          "config": {
+            "slug": "bellese"
+          },
+          "board_url": "https://jobs.lever.co/bellese"
+        },
+        {
+          "slug": "ad-hoc",
+          "name": "Ad Hoc",
+          "category": "boutique",
+          "ats_type": "manual",
+          "config": {},
+          "board_url": "https://adhoc.team/careers/"
+        }
+      ]
+    },
+    {
+      "group": "Technology consultancies",
+      "companies": [
+        {
+          "slug": "thoughtworks",
+          "name": "Thoughtworks",
+          "category": "boutique",
+          "ats_type": "ashby",
+          "config": {
+            "slug": "thoughtworks"
+          },
+          "board_url": "https://jobs.ashbyhq.com/thoughtworks"
+        },
+        {
+          "slug": "slalom",
+          "name": "Slalom",
+          "category": "boutique",
+          "ats_type": "manual",
+          "config": {},
+          "board_url": "https://jobs.slalom.com/en_US/careersmarketplace/SearchJobs"
+        }
+      ]
+    }
+  ]
+}

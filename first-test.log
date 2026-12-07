@@ -1,0 +1,54 @@
+OK   Deloitte                 avature             10  
+OK   KPMG                     kpmg                12  
+OK   PwC                      workday             20  
+OK   EY                       ey                   3  
+OK   IBM Consulting           ibm                132  
+OK   McKinsey                 mckinsey            23  
+OK   BCG                      bcg                 10  
+FAIL Bain                     bain                 -  HTTPError: 403 Client Error: Forbidden for url: https://www.bain.com/en/api/jobsearch/keyword/get?start=0&results=50&filters=&searchValue=
+OK   Booz Allen               workday             20  
+OK   Guidehouse               workday             20  
+OK   Accenture                manual               -  
+OK   Steampunk                icims                7  
+OK   Oddball                  greenhouse          20  
+OK   Skylight                 greenhouse          15  
+OK   Nava PBC                 greenhouse          18  
+OK   Excella                  greenhouse           8  
+OK   Raft                     greenhouse          27  
+OK   Rise8                    greenhouse          11  
+OK   Coefficient              greenhouse           6  
+FAIL Agile Six                greenhouse           0  reader returned no postings
+OK   CivicActions             greenhouse           1  
+OK   Bellese                  lever                6  
+OK   Ad Hoc                   manual               -  
+OK   Thoughtworks             ashby               38  
+OK   Slalom                   manual               -  
+
+23 ok, 2 failing
+OK   Deloitte                 avature             10  
+OK   KPMG                     kpmg                12  
+OK   PwC                      workday             20  
+OK   EY                       ey                   3  
+OK   IBM Consulting           ibm                132  
+OK   McKinsey                 mckinsey            23  
+OK   BCG                      bcg                 10  
+OK   Bain                     manual               -  
+OK   Booz Allen               workday             20  
+OK   Guidehouse               workday             20  
+OK   Accenture                manual               -  
+OK   Steampunk                icims                7  
+OK   Oddball                  greenhouse          20  
+OK   Skylight                 greenhouse          15  
+OK   Nava PBC                 greenhouse          17  
+OK   Excella                  greenhouse           8  
+OK   Raft                     greenhouse          27  
+OK   Rise8                    greenhouse          11  
+OK   Coefficient              greenhouse           6  
+WARN Agile Six                greenhouse           0  board is reachable but has no open roles
+OK   CivicActions             greenhouse           1  
+OK   Bellese                  lever                6  
+OK   Ad Hoc                   manual               -  
+OK   Thoughtworks             ashby               39  
+OK   Slalom                   manual               -  
+
+25 ok (1 with warnings), 0 failing

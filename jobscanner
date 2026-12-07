@@ -1,0 +1,28 @@
+#!/bin/bash
+# Git-checkout launcher. Creates .venv on first use, keeps data in ./data, then runs the Python CLI.
+#   ./jobscanner setup | serve | scan | schedule install | doctor | where | --help
+# Installed with pipx instead? Just run `jobscanner ...`.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export JOBSCANNER_HOME="${JOBSCANNER_HOME:-$ROOT/data}"
+export JOBSCANNER_CMD="$ROOT/jobscanner"
+VENV="$ROOT/.venv"
+
+pick_python() {
+  if [ -n "${PYTHON:-}" ]; then echo "$PYTHON"; return; fi
+  for c in python3.13 python3.12 python3.11 python3.10 python3 python; do
+    if command -v "$c" >/dev/null && "$c" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then echo "$c"; return; fi
+  done
+  echo "Python 3.10 or newer is required." >&2; exit 1
+}
+
+if [ ! -x "$VENV/bin/jobscanner" ] || [ "${1:-}" = "setup" ]; then
+  [ -d "$VENV" ] || "$(pick_python)" -m venv "$VENV"
+  EXTRAS=""
+  if [ -n "${DATABASE_URL:-}" ] || grep -qs '^DATABASE_URL=postgres' "$ROOT/.env" "$JOBSCANNER_HOME/.env"; then EXTRAS="[postgres]"; fi
+  for a in "$@"; do case "$a" in --database-url*|postgres*) EXTRAS="[postgres]";; esac; done
+  "$VENV/bin/pip" install -q --upgrade pip
+  "$VENV/bin/pip" install -q -e "$ROOT$EXTRAS"
+fi
+
+exec "$VENV/bin/jobscanner" "$@"

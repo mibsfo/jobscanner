@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com); versions follow
+[Semantic Versioning](https://semver.org).
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-07
+
+### Added
+- SQLite storage by default (`<data folder>/jobscanner.db`); PostgreSQL still supported via `DATABASE_URL`
+  or `jobscanner setup --database-url`.
+- Python packaging: `pipx install git+https://github.com/mibsfo/jobscanner.git` gives a `jobscanner` command
+  with the website bundled. Data lives in a per-user folder (`JOBSCANNER_HOME` to override).
+- `jobscanner schedule install|remove|status`: daily scan as a launchd agent (macOS) or systemd user timer
+  (Linux), with a cron fallback. Scheduled scans skip if one succeeded recently, so catch-up runs don't double up.
+- Optional scheduler inside `jobscanner serve`, and a Schedule tab in Settings.
+- Shared company catalog in `functions/jobscanner/catalog/companies.json`; `jobscanner catalog-check`
+  (an empty Greenhouse/Lever/Ashby/SmartRecruiters board is a warning, not a failure). Bain is listed as
+  link-only because its site blocks automated access.
+- GitHub Actions: CI (ruff, pytest on Python 3.10–3.12, SQLite and Postgres, wheel smoke test), weekly
+  catalog check that opens an issue for broken entries, and tagged releases built from this changelog.
+- Test suite with saved fixtures for the job-board readers, discovery, scoring, storage, API and scheduler.
+- `jobscanner where` and a version in `/api/health`.
+
+### Changed
+- The CLI is now Python (`jobscanner.cli`); `./jobscanner` in a git checkout is a thin wrapper that keeps
+  data in `./data`.
+- `jobscanner cron` is replaced by `jobscanner schedule`.
+- Website files moved into the package (`functions/jobscanner/web`); schemas into `functions/jobscanner/sql`.
+- `scripts/setup_db.sh` is now `scripts/create_postgres_db.sh` and only needed for Postgres.
+
+### Removed
+- `scripts/bootstrap.sh`, `requirements-local.txt`, top-level `web/` and `db/`.
+
+## [0.1.0] - 2026-12-07
+
+First public version: setup wizard, company discovery, readers for Workday, Greenhouse, Lever, Ashby,
+SmartRecruiters, iCIMS, Avature and several large consulting firms, scoring with match labels, ignore rules,
+responsive dashboard with light and dark modes, PostgreSQL storage, Firebase deploy configuration.
+
+[Unreleased]: https://github.com/mibsfo/jobscanner/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/mibsfo/jobscanner/releases/tag/v0.2.0
+[0.1.0]: https://github.com/mibsfo/jobscanner/commits/main

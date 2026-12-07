@@ -1,0 +1,56 @@
+name: Catalog check
+
+# Weekly: run every company in the shared catalog against its job board and
+# open (or update) one issue listing the entries that broke.
+on:
+  schedule:
+    - cron: "17 9 * * 1"   # Mondays 09:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e .
+      - name: Check catalog entries
+        id: check
+        run: |
+          set +e
+          jobscanner catalog-check --json report.json
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalog-report
+          path: report.json
+      - name: Open or update the tracking issue
+        if: steps.check.outputs.status != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python - <<'PY' > body.md
+          import json
+          r = json.load(open("report.json"))
+          bad = [x for x in r["results"] if not x["ok"]]
+          print(f"Catalog check on {r['checked_at']}: **{len(bad)} of {len(r['results'])}** entries failed.\n")
+          print("| Company | Reader | Problem |\n|---|---|---|")
+          for x in bad:
+              print(f"| {x['name']} (`{x['slug']}`) | {x['ats_type']} | {x['error']} |")
+          print("\nFix the entry in `functions/jobscanner/catalog/companies.json`, then run "
+                "`jobscanner catalog-check --only <slug>`. See CONTRIBUTING.md.")
+          PY
+          gh label create catalog-check --color FBCA04 --description "Weekly catalog check" 2>/dev/null || true
+          num=$(gh issue list --label catalog-check --state open --json number -q '.[0].number')
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --body-file body.md
+          else
+            gh issue create --title "Catalog check: some company entries are failing" --label catalog-check --body-file body.md
+          fi

@@ -1,0 +1,4 @@
+{"offset": 0, "limit": 100, "totalFound": 1, "content": [
+  {"id": "744000164793960", "name": "Engineering Director", "releasedDate": "2026-12-02T13:23:09.172Z",
+   "location": {"city": "Austin", "region": "TX", "country": "us", "remote": false, "hybrid": true, "fullLocation": "Austin, TX, United States"},
+   "customField": [{"fieldId": "x"}]}]}

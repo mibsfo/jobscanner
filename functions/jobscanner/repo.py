@@ -1,0 +1,304 @@
+"""Data access. All SQL lives here (portable across SQLite and Postgres), so another store such as
+Firestore can replace this module later."""
+from __future__ import annotations
+
+import copy
+import re
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from . import defaults
+from .db import J, now, placeholders, tx
+from .scoring import normalize_title, similar
+
+STATUSES = ["to_review", "reviewed", "applied", "ignore_similar", "ignore_location", "ignore_company"]
+IGNORE_KIND = {"ignore_similar": "similar", "ignore_location": "location", "ignore_company": "company"}
+VIEWS = {
+    "inbox": "j.status = 'to_review' AND j.suppressed_by IS NULL",
+    "reviewed": "j.status = 'reviewed'",
+    "applied": "j.status = 'applied'",
+    "ignored": "(j.status LIKE 'ignore_%' OR j.suppressed_by IS NOT NULL)",
+    "all": "j.suppressed_by IS NULL",
+}
+JOB_COLS = ("j.id, j.source_key, j.external_id, j.title, j.url, j.location, j.work_type, j.posted_text, j.score, "
+            "j.match, j.reasons, j.status, j.status_changed_at, j.suppressed_by, j.notes, j.active, "
+            "j.first_seen_at, j.last_seen_at, c.id AS c_id, c.slug AS c_slug, c.name AS c_name, c.category AS c_category")
+
+
+def make_doc(r: dict) -> dict:
+    """Normalized document stored in jobs.doc: the API response shape, and Firestore-ready."""
+    return {
+        "id": r["id"], "sourceKey": r["source_key"], "externalId": r["external_id"],
+        "company": {"id": r["c_id"], "slug": r["c_slug"], "name": r["c_name"], "category": r["c_category"]},
+        "title": r["title"], "url": r["url"], "location": r["location"], "workType": r["work_type"],
+        "postedText": r["posted_text"], "score": r["score"], "match": r["match"], "reasons": r["reasons"] or [],
+        "status": r["status"], "statusChangedAt": r["status_changed_at"], "suppressedBy": r["suppressed_by"],
+        "notes": r["notes"], "active": bool(r["active"]), "firstSeenAt": r["first_seen_at"],
+        "lastSeenAt": r["last_seen_at"],
+    }
+
+
+def refresh_docs(con, where: str = "1=1", params: tuple = ()) -> None:
+    rows = con.execute(f"SELECT {JOB_COLS} FROM jobs j JOIN companies c ON c.id = j.company_id WHERE {where}",
+                       params).fetchall()
+    for r in rows:
+        con.execute("UPDATE jobs SET doc = ? WHERE id = ?", (J(make_doc(r)), r["id"]))
+
+
+# --------------------------------------------------------------------------- settings
+def get_settings() -> dict:
+    with tx() as con:
+        rows = {r["key"]: r["value"] for r in con.execute("SELECT key, value FROM settings")}
+    out = copy.deepcopy(defaults.SETTINGS)
+    for k, v in rows.items():
+        out[k] = {**out[k], **v} if isinstance(out.get(k), dict) and isinstance(v, dict) else v
+    return out
+
+
+def _upsert_setting(con, key: str, value) -> None:
+    con.execute("""INSERT INTO settings(key, value, updated_at) VALUES (?, ?, ?)
+                   ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at""",
+                (key, J(value), now()))
+
+
+def put_setting(key: str, value: Any) -> None:
+    if key not in defaults.SETTINGS:
+        raise KeyError(key)
+    _validate_setting(key, value)
+    with tx() as con:
+        _upsert_setting(con, key, value)
+
+
+def _validate_setting(key, value):
+    if key == "locations":
+        for item in value.get("items", []):
+            re.compile(item["pattern"])
+    if key == "scoring":
+        for k in ("seniority", "domain", "exclude"):
+            for p in value[k]:
+                re.compile(p)
+        for b in value["bonus"]:
+            re.compile(b["pattern"])
+    if key == "schedule":
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value.get("time", "")):
+            raise ValueError("Schedule time must be HH:MM (24-hour).")
+
+
+def seed() -> None:
+    """Store default settings that don't exist yet. Installs that already have companies skip the wizard."""
+    with tx() as con:
+        has_companies = con.execute("SELECT COUNT(*) AS n FROM companies").fetchone()["n"] > 0
+        for key, val in defaults.SETTINGS.items():
+            if key == "onboarding" and has_companies:
+                val = {"completed": True}
+            con.execute("INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING", (key, J(val)))
+
+
+# --------------------------------------------------------------------------- companies
+def list_companies() -> list[dict]:
+    with tx() as con:
+        return con.execute("""
+          SELECT c.*,
+                 SUM(CASE WHEN j.suppressed_by IS NULL AND j.status = 'to_review' THEN 1 ELSE 0 END) AS to_review,
+                 COUNT(j.id) AS total_jobs
+          FROM companies c LEFT JOIN jobs j ON j.company_id = c.id
+          GROUP BY c.id ORDER BY c.category, c.name""").fetchall()
+
+
+def _slugify(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+def upsert_company(data: dict, company_id: int | None = None) -> dict:
+    fields = ["slug", "name", "category", "ats_type", "config", "board_url", "enabled", "notes"]
+    vals = {k: data[k] for k in fields if k in data}
+    if "config" in vals:
+        vals["config"] = J(vals["config"] or {})
+    if not company_id and not vals.get("slug"):
+        vals["slug"] = _slugify(vals["name"])
+    with tx() as con:
+        if company_id:
+            sets = ", ".join(f"{k} = ?" for k in vals)
+            con.execute(f"UPDATE companies SET {sets}, updated_at = ? WHERE id = ?", (*vals.values(), now(), company_id))
+            refresh_docs(con, "j.company_id = ?", (company_id,))
+            return con.execute("SELECT * FROM companies WHERE id = ?", (company_id,)).fetchone()
+        return con.execute(f"INSERT INTO companies ({', '.join(vals)}) VALUES ({placeholders(len(vals))}) RETURNING *",
+                           tuple(vals.values())).fetchone()
+
+
+def delete_company(company_id: int) -> None:
+    with tx() as con:
+        con.execute("DELETE FROM companies WHERE id = ?", (company_id,))
+
+
+def add_companies(con, companies: list[dict]) -> int:
+    n = 0
+    for c in companies:
+        r = con.execute("""INSERT INTO companies (slug, name, category, ats_type, config, board_url)
+                           VALUES (?, ?, ?, ?, ?, ?)
+                           ON CONFLICT (slug) DO UPDATE SET enabled = ?, updated_at = ? RETURNING id""",
+                        (c.get("slug") or _slugify(c["name"]), c["name"], c.get("category", "other"), c["ats_type"],
+                         J(c.get("config") or {}), c.get("board_url"), True, now())).fetchone()
+        n += bool(r)
+    return n
+
+
+def complete_onboarding(scoring: dict, locations: dict, work_types: dict, companies: list[dict]) -> dict:
+    for key, val in (("scoring", scoring), ("locations", locations), ("work_types", work_types)):
+        _validate_setting(key, val)
+    with tx() as con:
+        for key, val in (("scoring", scoring), ("locations", locations), ("work_types", work_types),
+                         ("onboarding", {"completed": True})):
+            _upsert_setting(con, key, val)
+        n = add_companies(con, companies)
+    return {"companies_added": n}
+
+
+# --------------------------------------------------------------------------- jobs
+def list_jobs(view="inbox", match=None, work_type=None, company_id=None, q=None, new_days=None,
+              sort="score", limit=500) -> dict:
+    where, params = [VIEWS.get(view, VIEWS["inbox"])], []
+    if match:
+        where.append(f"j.match IN ({placeholders(len(match))})"); params += match
+    if work_type:
+        where.append(f"j.work_type IN ({placeholders(len(work_type))})"); params += work_type
+    if company_id:
+        where.append("j.company_id = ?"); params.append(int(company_id))
+    if q:
+        where.append("(LOWER(j.title) LIKE ? OR LOWER(c.name) LIKE ? OR LOWER(j.location) LIKE ?)")
+        params += [f"%{q.lower()}%"] * 3
+    if new_days:
+        where.append("j.first_seen_at >= ?"); params.append(_ago(days=int(new_days)))
+    order = {"score": "j.score DESC, j.first_seen_at DESC", "newest": "j.first_seen_at DESC, j.score DESC",
+             "company": "c.name, j.score DESC"}.get(sort, "j.score DESC")
+    sql = (f"SELECT j.doc FROM jobs j JOIN companies c ON c.id = j.company_id WHERE {' AND '.join(where)} "
+           f"ORDER BY {order} LIMIT ?")
+    with tx() as con:
+        jobs = [r["doc"] for r in con.execute(sql, (*params, limit))]
+    return {"jobs": jobs, "counts": view_counts()}
+
+
+def _ago(**kw) -> str:
+    return (datetime.now(timezone.utc) - timedelta(**kw)).isoformat(timespec="seconds")
+
+
+def view_counts() -> dict:
+    parts = [f"SUM(CASE WHEN {cond} THEN 1 ELSE 0 END) AS v_{name}" for name, cond in VIEWS.items()]
+    parts += ["SUM(CASE WHEN j.first_seen_at >= ? AND j.suppressed_by IS NULL THEN 1 ELSE 0 END) AS new_today",
+              "SUM(CASE WHEN j.match = 'High' AND j.status = 'to_review' AND j.suppressed_by IS NULL THEN 1 ELSE 0 END) AS high_inbox"]
+    with tx() as con:
+        row = con.execute(f"SELECT {', '.join(parts)} FROM jobs j", (_ago(days=1),)).fetchone()
+    return {k.removeprefix("v_"): int(v or 0) for k, v in row.items()}
+
+
+def get_job(job_id: int) -> dict | None:
+    with tx() as con:
+        r = con.execute("SELECT doc, raw FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    return {**r["doc"], "raw": r["raw"]} if r else None
+
+
+def update_job(job_id: int, status: str | None = None, notes: str | None = None) -> dict:
+    with tx() as con:
+        job = con.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        if not job:
+            raise LookupError(job_id)
+        if notes is not None:
+            con.execute("UPDATE jobs SET notes = ? WHERE id = ?", (notes, job_id))
+        rule = None
+        if status and status != job["status"]:
+            if status not in STATUSES:
+                raise ValueError(f"bad status {status}")
+            ts = now()
+            con.execute("UPDATE jobs SET status = ?, status_changed_at = ? WHERE id = ?", (status, ts, job_id))
+            con.execute("INSERT INTO status_history(job_id, from_status, to_status, changed_at) VALUES (?, ?, ?, ?)",
+                        (job_id, job["status"], status, ts))
+            if job["status"] in IGNORE_KIND:                     # leaving an ignore status: undo its rule
+                for r in con.execute("SELECT id FROM ignore_rules WHERE source_job_id = ? AND active = ?",
+                                     (job_id, True)).fetchall():
+                    _deactivate_rule(con, r["id"])
+            if status in IGNORE_KIND:
+                rule = _create_rule(con, IGNORE_KIND[status], job)
+        refresh_docs(con, "j.id = ? OR j.suppressed_by IS NOT NULL OR j.company_id = ?", (job_id, job["company_id"]))
+        doc = con.execute("SELECT doc FROM jobs WHERE id = ?", (job_id,)).fetchone()["doc"]
+    return {"job": doc, "rule": rule, "counts": view_counts()}
+
+
+# --------------------------------------------------------------------------- ignore rules
+def _create_rule(con, kind: str, job: dict) -> dict:
+    company = con.execute("SELECT * FROM companies WHERE id = ?", (job["company_id"],)).fetchone()
+    if kind == "company":
+        pattern, label, company_id = None, company["name"], company["id"]
+        con.execute("UPDATE companies SET enabled = ?, updated_at = ? WHERE id = ?", (False, now(), company["id"]))
+    elif kind == "location":
+        loc = (job["location"] or "").strip()
+        pattern, label, company_id = loc, loc or "(blank location)", None
+    else:
+        pattern, label, company_id = job["title_norm"] or normalize_title(job["title"]), job["title"], None
+    rule = con.execute("""INSERT INTO ignore_rules(kind, company_id, pattern, label, source_job_id, created_at)
+                          VALUES (?, ?, ?, ?, ?, ?) RETURNING *""",
+                       (kind, company_id, pattern, label, job["id"], now())).fetchone()
+    _apply_rule(con, rule, exclude_job=job["id"])
+    return rule
+
+
+def rule_matches(rule: dict, company_id: int, location: str, title_norm: str) -> bool:
+    if rule["kind"] == "company":
+        return rule["company_id"] == company_id
+    if rule["kind"] == "location":
+        return bool(rule["pattern"]) and rule["pattern"].lower() in (location or "").lower()
+    return similar(rule["pattern"] or "", title_norm)
+
+
+def _apply_rule(con, rule: dict, exclude_job: int | None = None) -> int:
+    rows = con.execute("""SELECT id, company_id, location, title_norm FROM jobs
+                          WHERE status = 'to_review' AND suppressed_by IS NULL AND id <> ?""",
+                       (exclude_job or 0,)).fetchall()
+    ids = [r["id"] for r in rows if rule_matches(rule, r["company_id"], r["location"], r["title_norm"])]
+    if ids:
+        con.execute(f"UPDATE jobs SET suppressed_by = ? WHERE id IN ({placeholders(len(ids))})", (rule["id"], *ids))
+    return len(ids)
+
+
+def _deactivate_rule(con, rule_id: int) -> None:
+    con.execute("UPDATE ignore_rules SET active = ? WHERE id = ?", (False, rule_id))
+    rule = con.execute("SELECT * FROM ignore_rules WHERE id = ?", (rule_id,)).fetchone()
+    con.execute("UPDATE jobs SET suppressed_by = NULL WHERE suppressed_by = ?", (rule_id,))
+    if rule and rule["kind"] == "company":
+        con.execute("UPDATE companies SET enabled = ? WHERE id = ?", (True, rule["company_id"]))
+
+
+def list_rules() -> list[dict]:
+    with tx() as con:
+        return con.execute("""
+          SELECT r.*, c.name AS company_name, (SELECT COUNT(*) FROM jobs WHERE suppressed_by = r.id) AS hidden
+          FROM ignore_rules r LEFT JOIN companies c ON c.id = r.company_id
+          WHERE r.active = ? ORDER BY r.created_at DESC""", (True,)).fetchall()
+
+
+def delete_rule(rule_id: int) -> None:
+    """Undo a learned rule: unhide its jobs and move the source job back to To Review."""
+    with tx() as con:
+        rule = con.execute("SELECT * FROM ignore_rules WHERE id = ?", (rule_id,)).fetchone()
+        if not rule:
+            raise LookupError(rule_id)
+        _deactivate_rule(con, rule_id)
+        if rule["source_job_id"]:
+            con.execute("""UPDATE jobs SET status = 'to_review', status_changed_at = ?
+                           WHERE id = ? AND status LIKE 'ignore_%'""", (now(), rule["source_job_id"]))
+        refresh_docs(con)
+
+
+def active_rules(con) -> list[dict]:
+    return con.execute("SELECT * FROM ignore_rules WHERE active = ?", (True,)).fetchall()
+
+
+# --------------------------------------------------------------------------- scan runs
+def list_runs(limit: int = 30) -> list[dict]:
+    with tx() as con:
+        return con.execute("SELECT * FROM scan_runs ORDER BY started_at DESC LIMIT ?", (limit,)).fetchall()
+
+
+def last_successful_run() -> dict | None:
+    with tx() as con:
+        return con.execute("""SELECT * FROM scan_runs WHERE state IN ('ok', 'partial')
+                              ORDER BY started_at DESC LIMIT 1""").fetchone()

@@ -1,0 +1,119 @@
+# Install
+
+## Requirements
+
+| | |
+| --- | --- |
+| Python | 3.10 or newer |
+| OS | macOS or Linux. Windows works under WSL |
+| Database | Nothing to install: SQLite is built in. PostgreSQL 14+ is optional |
+
+## Option A: pipx (recommended)
+
+```bash
+brew install pipx        # or: python3 -m pip install --user pipx
+pipx install git+https://github.com/mibsfo/jobscanner.git
+jobscanner setup
+jobscanner serve         # http://localhost:8787
+```
+
+Update with `pipx upgrade jobscanner` (or `pipx install --force git+https://github.com/mibsfo/jobscanner.git@v0.2.0`
+for a specific release), then `jobscanner setup` to apply schema changes.
+
+## Option B: git checkout
+
+```bash
+git clone https://github.com/mibsfo/jobscanner.git
+cd jobscanner
+./jobscanner setup       # creates .venv (picks the newest python3.10+; override with PYTHON=...)
+./jobscanner serve
+```
+
+`./jobscanner` is a small wrapper: it installs the project into `.venv` in editable mode and runs the same CLI.
+Update with `git pull && ./jobscanner setup`.
+
+## Where your data lives
+
+| Install | Data folder |
+| --- | --- |
+| pipx on macOS | `~/Library/Application Support/JobScanner` |
+| pipx on Linux | `~/.local/share/jobscanner` (or `$XDG_DATA_HOME/jobscanner`) |
+| git checkout | `./data` |
+| Any | `JOBSCANNER_HOME=/some/folder` overrides it |
+
+The folder holds `jobscanner.db` (SQLite), `.env` (optional settings, mode 600) and `logs/`.
+`jobscanner where` prints the paths. Back up by copying the folder.
+
+## Finish setup in the browser
+
+Open http://localhost:8787. The setup wizard asks for places, work arrangements, role types and companies,
+saves them and starts the first scan. Re-run it anytime from Settings, **Run setup again**.
+
+## Schedule the daily scan
+
+```bash
+jobscanner schedule install              # daily at the time in Settings > Schedule (default 07:47)
+jobscanner schedule install --time 06:30
+jobscanner schedule status
+jobscanner schedule remove
+```
+
+| OS | What gets installed | Missed runs |
+| --- | --- | --- |
+| macOS | launchd agent `~/Library/LaunchAgents/io.github.jobscanner.scan.plist` | Runs at wake if the Mac slept through the time |
+| Linux | systemd user timer `jobscanner-scan.timer` | `Persistent=true` runs it after boot |
+| Neither available | a crontab line | Skipped |
+
+Scheduled scans skip themselves if a scan already succeeded in the last 20 hours (Settings > Schedule),
+so catch-up runs never double up. Logs go to `logs/scan.log` in the data folder.
+
+Alternatively turn on **Run scans from the web server** in Settings > Schedule: `jobscanner serve` then
+scans at that time while it is running. Use one or the other.
+
+Moving from the old cron line? Remove it with `crontab -l | grep -v jobscanner | crontab -`.
+
+## PostgreSQL (optional)
+
+Useful if you already run Postgres, want to query the data with other tools, or plan to move to the cloud.
+
+```bash
+pipx inject jobscanner "psycopg[binary]"     # pipx only; ./jobscanner does this for you
+jobscanner setup --database-url postgresql://USER:PASS@localhost:5432/jobscanner
+```
+
+`setup --database-url` saves the URL to the data folder's `.env` and creates the tables.
+To create the role and database too (git checkout):
+
+| Situation | Command |
+| --- | --- |
+| Homebrew / Postgres.app | `scripts/create_postgres_db.sh` |
+| Admin user is `postgres` with a password | `PGADMIN_URL=postgresql://postgres:PASSWORD@localhost:5432/postgres scripts/create_postgres_db.sh` |
+| Postgres in Docker | `docker compose up -d db`, then the line above with password `postgres` |
+| Different database name | `JOBSCANNER_DB=jobscanner_test scripts/create_postgres_db.sh` |
+
+## Email digest (optional)
+
+Copy the `SMTP_*`, `DIGEST_TO` and `DIGEST_FROM` lines from `.env.example` into the data folder's `.env`.
+After each scan you get an email listing new roles (hidden ones excluded) and any sources that failed.
+On macOS you also get a notification.
+
+## Running a second copy (testing)
+
+Give it its own data folder and port:
+
+```bash
+JOBSCANNER_HOME=~/jobscanner-test jobscanner setup
+JOBSCANNER_HOME=~/jobscanner-test jobscanner serve --port 8788
+```
+
+Don't install the schedule for a test copy unless you want two daily scans.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `jobscanner doctor` shows Database FIX | SQLite: check the data folder is writable. Postgres: start it; check `DATABASE_URL` |
+| Website says the server isn't reachable | Is `jobscanner serve` still running? |
+| A source fails on every scan | The site changed or blocks scripts. See Scans for the error; edit or pause the company in Settings |
+| Find a company returns nothing | Paste the careers page URL instead of the name, or add the company by hand |
+| Scheduled scan didn't run | `jobscanner schedule status`, then check `logs/scan.log` in the data folder |

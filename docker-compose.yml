@@ -1,0 +1,15 @@
+# Optional: PostgreSQL in Docker (SQLite is the default and needs nothing).
+#   docker compose up -d db
+#   PGADMIN_URL=postgresql://postgres:postgres@localhost:5432/postgres scripts/create_postgres_db.sh
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - jobscanner-pg:/var/lib/postgresql/data
+volumes:
+  jobscanner-pg:

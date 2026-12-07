@@ -1,0 +1,21 @@
+{
+  "hosting": {
+    "public": "functions/jobscanner/web",
+    "ignore": ["**/.*"],
+    "rewrites": [
+      { "source": "/api/**", "function": { "functionId": "api", "region": "us-east4" } },
+      { "source": "**", "destination": "/index.html" }
+    ],
+    "headers": [
+      { "source": "**/*.@(css|js|woff2)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] }
+    ]
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "runtime": "python311",
+      "ignore": ["venv", ".venv", "__pycache__", ".env", "*.pyc"]
+    }
+  ]
+}
