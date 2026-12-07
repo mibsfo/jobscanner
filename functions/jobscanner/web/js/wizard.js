@@ -124,7 +124,7 @@ function foundHTML() {
       <div class="found-main"><strong>${esc(f.label)}</strong>
         <span>${esc(ATS_LABEL[c.ats_type] || c.ats_type)}${c.postings != null ? `, ${c.postings} open ${c.postings === 1 ? "role" : "roles"}` : ""}${c.error ? `, could not read it (${esc(c.error)})` : ""}</span>
         ${c.sample_titles?.length ? `<span class="samples">${esc(c.sample_titles.slice(0, 3).join(" | "))}</span>` : ""}
-        <a href="${esc(c.board_url)}" target="_blank" rel="noopener">${esc(c.board_url)}</a></div>
+        <a href="${esc(c.board_url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(c.board_url)}</a></div>
       <button class="btn ${i === 0 ? "primary" : ""}" data-addfound="${i}"><i class="ph ph-plus"></i>Add</button></div>`).join("")}</div>`;
 }
 

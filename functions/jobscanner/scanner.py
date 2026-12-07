@@ -130,7 +130,7 @@ def notify(new_jobs: list[dict], errors: dict) -> None:
         return
     order = {"High": 0, "Medium": 1, "Low": 2}
     rows = "".join(
-        f"<tr><td>{j['match']}</td><td>{html.escape(j['company'])}</td><td><a href='{html.escape(j['url'])}'>"
+        f"<tr><td>{j['match']}</td><td>{html.escape(j['company'])}</td><td><a rel='noreferrer' href='{html.escape(j['url'])}'>"
         f"{html.escape(j['title'])}</a></td><td>{html.escape(j['location'] or '')}</td></tr>"
         for j in sorted(new_jobs, key=lambda j: (order[j["match"]], -j["score"])))
     errs = "".join(f"<li>{html.escape(k)}: {html.escape(v)}</li>" for k, v in errors.items())

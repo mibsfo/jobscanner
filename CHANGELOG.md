@@ -5,6 +5,12 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+### Fixed
+- Links to job postings and boards no longer send a referrer (`Referrer-Policy: no-referrer` on every page and
+  API response, a `no-referrer` meta tag, and `rel="noopener noreferrer"` on every outbound link). Some sites,
+  such as BCG's CloudFront, blocked visits arriving from a localhost page. Email digest links are marked
+  `noreferrer` too.
+
 ## [0.2.1] - 2026-12-07
 
 ### Added
