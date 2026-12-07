@@ -5,6 +5,13 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-07
+
+### Added
+- `jobscanner uninstall`: removes any installed schedule (launchd, systemd or cron), optionally deletes the data
+  folder (`--delete-data`, with confirmation and safety checks), and prints how to remove the program and any
+  PostgreSQL database. Documented in docs/install.md.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added
@@ -39,6 +46,7 @@ First public version: setup wizard, company discovery, readers for Workday, Gree
 SmartRecruiters, iCIMS, Avature and several large consulting firms, scoring with match labels, ignore rules,
 responsive dashboard with light and dark modes, PostgreSQL storage, Firebase deploy configuration.
 
-[Unreleased]: https://github.com/mibsfo/jobscanner/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/mibsfo/jobscanner/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/mibsfo/jobscanner/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/mibsfo/jobscanner/releases/tag/v0.2.0
 [0.1.0]: https://github.com/mibsfo/jobscanner/commits/main
