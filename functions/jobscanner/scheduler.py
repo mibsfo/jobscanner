@@ -155,6 +155,33 @@ def uninstall() -> str:
     return "Removed the cron entry."
 
 
+def remove_all() -> list[str]:
+    """Remove every kind of scheduled scan this tool may have installed (used by `jobscanner uninstall`)."""
+    done = []
+    if PLIST.exists():
+        if shutil.which("launchctl"):
+            subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}"], capture_output=True)
+        PLIST.unlink(missing_ok=True)
+        done.append(f"Removed the launchd agent ({PLIST})")
+    timer = SYSTEMD_DIR / f"{UNIT}.timer"
+    if timer.exists() or (SYSTEMD_DIR / f"{UNIT}.service").exists():
+        if shutil.which("systemctl"):
+            subprocess.run(["systemctl", "--user", "disable", "--now", f"{UNIT}.timer"], capture_output=True)
+        for ext in ("timer", "service"):
+            (SYSTEMD_DIR / f"{UNIT}.{ext}").unlink(missing_ok=True)
+        if shutil.which("systemctl"):
+            subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
+        done.append(f"Removed the systemd timer ({timer})")
+    if shutil.which("crontab"):
+        r = subprocess.run(["crontab", "-l"], capture_output=True, text=True)
+        lines = r.stdout.splitlines() if r.returncode == 0 else []
+        keep = [ln for ln in lines if not ("jobscanner" in ln.lower() and "scan" in ln)]
+        if len(keep) != len(lines):
+            subprocess.run(["crontab", "-"], input="\n".join(keep) + "\n", text=True, check=True)
+            done.append(f"Removed {len(lines) - len(keep)} crontab line(s)")
+    return done
+
+
 def status() -> str:
     b = backend()
     if b == "launchd":

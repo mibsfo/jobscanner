@@ -21,6 +21,7 @@ functions/                     All Python. Also the Firebase Functions source fo
     api.py                     Flask REST API, also serves web/ locally
     presets.py, defaults.py    Wizard choices; settings for a fresh install
     doctor.py, legacy.py       Health check; import from the original version
+    uninstall.py               Removes the schedule and (optionally) the data folder
     web/                       Static site (no build step), bundled in the package
 tests/                         pytest, with saved job-board responses in tests/fixtures
 .github/workflows/             CI, weekly catalog check, tagged releases

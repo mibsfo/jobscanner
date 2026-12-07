@@ -94,6 +94,11 @@ def cmd_catalog(a) -> int:
     return 1 if bad else 0
 
 
+def cmd_uninstall(a) -> int:
+    from .uninstall import run
+    return run(delete_data=a.delete_data, yes=a.yes)
+
+
 def cmd_import(a) -> int:
     from .legacy import import_sqlite
     import_sqlite(a.path)
@@ -144,6 +149,11 @@ def main(argv=None) -> int:
     s = sub.add_parser("import-v0", help="import history from the original SQLite scanner")
     s.add_argument("path")
     s.set_defaults(fn=cmd_import)
+
+    s = sub.add_parser("uninstall", help="remove the scheduled scan (and, with --delete-data, your data)")
+    s.add_argument("--delete-data", action="store_true", help="also delete the data folder (asks first)")
+    s.add_argument("--yes", action="store_true", help="don't ask for confirmation")
+    s.set_defaults(fn=cmd_uninstall)
 
     s = sub.add_parser("where", help="show where data, settings and logs live")
     s.set_defaults(fn=cmd_where)

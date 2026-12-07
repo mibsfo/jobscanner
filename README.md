@@ -67,6 +67,7 @@ Want PostgreSQL instead of SQLite? See [docs/install.md](docs/install.md#postgre
 | `jobscanner doctor` | Check the database, setup, companies, schedule and last scan |
 | `jobscanner where` | Show where data, settings and logs live |
 | `jobscanner catalog-check` | Check every company in the shared catalog can still be read |
+| `jobscanner uninstall` | Remove the scheduled scan; `--delete-data` also deletes your data ([details](docs/install.md#uninstall)) |
 
 ## Docs
 

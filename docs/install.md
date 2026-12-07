@@ -108,6 +108,35 @@ JOBSCANNER_HOME=~/jobscanner-test jobscanner serve --port 8788
 
 Don't install the schedule for a test copy unless you want two daily scans.
 
+## Uninstall
+
+```bash
+jobscanner uninstall                 # remove the scheduled scan; keep your data
+jobscanner uninstall --delete-data   # also delete the data folder (asks you to type 'delete')
+```
+
+`uninstall` removes whatever schedule is installed (launchd agent, systemd timer or crontab line), then
+prints the last step for how you installed it:
+
+| Installed with | Remove the program |
+| --- | --- |
+| pipx | `pipx uninstall jobscanner` |
+| git checkout | `rm -rf /path/to/jobscanner` (this also deletes `./data`) |
+| pip | `pip uninstall jobscanner` |
+
+What is and isn't removed:
+
+| Item | Removed by |
+| --- | --- |
+| Scheduled scan | `jobscanner uninstall` |
+| Data folder (SQLite database, `.env`, logs) | `--delete-data`, or delete the folder shown by `jobscanner where` |
+| PostgreSQL database | Never automatic. `dropdb jobscanner && dropuser jobscanner` (the command prints the names) |
+| A test copy | `JOBSCANNER_HOME=~/jobscanner-test jobscanner uninstall --delete-data` |
+| Firebase deploy | `firebase hosting:disable` and `firebase functions:delete api` in the project folder |
+
+`--delete-data` refuses to delete a folder that doesn't contain JobScanner files, your home folder or `/`.
+Add `--yes` to skip the confirmation (for scripts).
+
 ## Troubleshooting
 
 | Symptom | Fix |
