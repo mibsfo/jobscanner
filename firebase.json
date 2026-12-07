@@ -1,13 +1,41 @@
 {
   "hosting": {
     "public": "functions/jobscanner/web",
-    "ignore": ["**/.*"],
+    "ignore": [
+      "**/.*"
+    ],
     "rewrites": [
-      { "source": "/api/**", "function": { "functionId": "api", "region": "us-east4" } },
-      { "source": "**", "destination": "/index.html" }
+      {
+        "source": "/api/**",
+        "function": {
+          "functionId": "api",
+          "region": "us-east4"
+        }
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
     ],
     "headers": [
-      { "source": "**/*.@(css|js|woff2)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] }
+      {
+        "source": "**/*.@(css|js|woff2)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=3600"
+          }
+        ]
+      },
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Referrer-Policy",
+            "value": "no-referrer"
+          }
+        ]
+      }
     ]
   },
   "functions": [
@@ -15,7 +43,13 @@
       "source": "functions",
       "codebase": "default",
       "runtime": "python311",
-      "ignore": ["venv", ".venv", "__pycache__", ".env", "*.pyc"]
+      "ignore": [
+        "venv",
+        ".venv",
+        "__pycache__",
+        ".env",
+        "*.pyc"
+      ]
     }
   ]
 }

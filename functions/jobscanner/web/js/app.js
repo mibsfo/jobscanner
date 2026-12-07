@@ -180,7 +180,7 @@ function cardHTML(j, i) {
         <i class="ph ph-${hidden ? "eye-slash" : s.icon}"></i>${hidden ? "Hidden by rule" : s.label}<i class="ph ph-caret-down"></i></button>
       ${j.active ? "" : `<span class="tag">No longer listed</span>`}
       <span class="spacer"></span>
-      <a class="icon-btn" href="${esc(j.url)}" target="_blank" rel="noopener" data-action="open" aria-label="Open posting"><i class="ph ph-arrow-square-out"></i></a>
+      <a class="icon-btn" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" data-action="open" aria-label="Open posting"><i class="ph ph-arrow-square-out"></i></a>
     </div>
   </article>`;
 }
@@ -309,7 +309,7 @@ function renderSheet() {
       <button class="icon-btn" aria-label="Close"><i class="ph ph-x"></i></button>
     </header>
     <div class="body">
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn primary" href="${esc(j.url)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i>Open posting</a></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn primary" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><i class="ph ph-arrow-square-out"></i>Open posting</a></div>
       <div><span class="label">Status</span><div class="status-list" role="radiogroup" aria-label="Status">
         ${Object.keys(STATUS).map(opt).join("")}</div>
         <p class="help">Ignore options also hide matching roles now and in future scans. Undo them anytime in Settings, Ignore rules.</p></div>
@@ -358,7 +358,7 @@ function tabCompanies() {
       <div class="top"><strong>${esc(c.name)}</strong><span class="tag">${esc(c.category)}</span>
         <label class="switch" title="${c.enabled ? "Scanning" : "Paused"}"><input type="checkbox" data-toggle="${c.id}" ${c.enabled ? "checked" : ""} aria-label="Scan ${esc(c.name)}"><span></span></label></div>
       <div class="sub"><span>${esc(c.ats_type === "manual" ? "Check manually" : c.ats_type)}</span><span class="num">${c.to_review} to review</span></div>
-      <div style="display:flex;gap:6px">${c.board_url ? `<a class="btn" href="${esc(c.board_url)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i>Board</a>` : ""}
+      <div style="display:flex;gap:6px">${c.board_url ? `<a class="btn" href="${esc(c.board_url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><i class="ph ph-arrow-square-out"></i>Board</a>` : ""}
         <button class="btn" data-edit="${c.id}"><i class="ph ph-note-pencil"></i>Edit</button></div></div>`;
   $("#tab").innerHTML = `<section class="panel"><div class="panel-head" style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
       <div><h2>Companies</h2><p style="margin:0 0 16px;color:var(--text-2);font-size:14px">Paused firms are skipped by the scanner. Ignore Company pauses a firm for you.</p></div>

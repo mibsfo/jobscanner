@@ -38,3 +38,15 @@ def test_jobs_endpoints(client):
     assert client.patch("/api/jobs/999", json={"status": "applied"}).status_code == 404
     assert client.put("/api/settings/schedule", json={"time": "06:15", "builtin": True, "min_hours_between": 12}).status_code == 200
     assert client.get("/api/schedule").json["settings"]["time"] == "06:15"
+
+
+def test_no_referrer_everywhere(client):
+    assert client.get("/api/health").headers["Referrer-Policy"] == "no-referrer"
+    page = client.get("/")
+    assert page.headers["Referrer-Policy"] == "no-referrer"
+    assert b'<meta name="referrer" content="no-referrer">' in page.data
+    from jobscanner import config
+    for f in (config.WEB_DIR / "js").glob("*.js"):
+        for line in f.read_text().splitlines():
+            if 'target="_blank"' in line:
+                assert 'rel="noopener noreferrer"' in line and 'referrerpolicy="no-referrer"' in line, (f.name, line)

@@ -30,6 +30,12 @@ def create_app(serve_web: bool = True) -> Flask:
     app = Flask(__name__, static_folder=None)
     app.json = _JSON(app)
 
+    @app.after_request
+    def _no_referrer(resp):
+        # Never tell job sites we sent the visitor: some (e.g. BCG's CloudFront) block a localhost referrer.
+        resp.headers["Referrer-Policy"] = "no-referrer"
+        return resp
+
     def arglist(name):
         v = request.args.get(name)
         return [x for x in v.split(",") if x] if v else None
