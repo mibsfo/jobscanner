@@ -15,6 +15,8 @@ from urllib.parse import quote, urljoin
 import requests
 from bs4 import BeautifulSoup
 
+from . import salary
+
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
 
@@ -27,6 +29,7 @@ class Posting:
     location: str = ""
     posted_text: str = ""
     raw: dict = field(default_factory=dict)
+    salary: dict | None = None          # {"min", "max", "text"} in annual USD, when the source states it
 
 
 class Http:
@@ -79,9 +82,13 @@ def workday(http: Http, cfg, keywords, max_pages):
 
 
 def greenhouse(http: Http, cfg, keywords, max_pages):
-    j = http.get(f"https://boards-api.greenhouse.io/v1/boards/{cfg['slug']}/jobs").json()
-    return [Posting(str(p["id"]), p["title"], p["absolute_url"], (p.get("location") or {}).get("name", ""),
-                    (p.get("updated_at") or "")[:10], p) for p in j.get("jobs", [])]
+    j = http.get(f"https://boards-api.greenhouse.io/v1/boards/{cfg['slug']}/jobs?content=true").json()
+    out = []
+    for p in j.get("jobs", []):
+        content = p.pop("content", "") or ""          # full description: read for pay, then dropped
+        out.append(Posting(str(p["id"]), p["title"], p["absolute_url"], (p.get("location") or {}).get("name", ""),
+                           (p.get("updated_at") or "")[:10], p, salary.parse(content)))
+    return out
 
 
 def lever(http: Http, cfg, keywords, max_pages):
@@ -92,13 +99,16 @@ def lever(http: Http, cfg, keywords, max_pages):
         loc = cats.get("location", "")
         if p.get("workplaceType"):
             loc = f"{loc} ({p['workplaceType']})".strip()
+        sr = p.get("salaryRange") or {}
+        pay = (salary.from_values(sr.get("min"), sr.get("max"), sr.get("interval", ""), sr.get("currency", "USD"))
+               if sr else None) or salary.parse(" ".join(str(p.get(k) or "") for k in ("additionalPlain", "descriptionPlain")))
         out.append(Posting(p["id"], p["text"], p["hostedUrl"], loc,
-                           dt.datetime.fromtimestamp(p.get("createdAt", 0) / 1000).date().isoformat(), p))
+                           dt.datetime.fromtimestamp(p.get("createdAt", 0) / 1000).date().isoformat(), p, pay))
     return out
 
 
 def ashby(http: Http, cfg, keywords, max_pages):
-    j = http.get(f"https://api.ashbyhq.com/posting-api/job-board/{cfg['slug']}").json()
+    j = http.get(f"https://api.ashbyhq.com/posting-api/job-board/{cfg['slug']}?includeCompensation=true").json()
     out = []
     for p in j.get("jobs", []):
         if not p.get("isListed", True):
@@ -108,8 +118,18 @@ def ashby(http: Http, cfg, keywords, max_pages):
             loc = f"{loc} ({p['workplaceType']})".strip()
         elif p.get("isRemote"):
             loc = f"{loc} (Remote)".strip()
-        out.append(Posting(p["id"], p["title"], p.get("jobUrl", ""), loc, (p.get("publishedAt") or "")[:10], p))
+        out.append(Posting(p["id"], p["title"], p.get("jobUrl", ""), loc, (p.get("publishedAt") or "")[:10], p,
+                           _ashby_pay(p.get("compensation") or {})))
     return out
+
+
+def _ashby_pay(comp: dict) -> dict | None:
+    for c in comp.get("summaryComponents") or []:
+        if str(c.get("compensationType", "")).lower() == "salary":
+            pay = salary.from_values(c.get("minValue"), c.get("maxValue"), c.get("interval", ""), c.get("currencyCode", "USD"))
+            if pay:
+                return pay
+    return salary.parse(comp.get("compensationTierSummary") or "")
 
 
 def avature(http: Http, cfg, keywords, max_pages):

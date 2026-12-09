@@ -1,5 +1,32 @@
-{"jobs": [
-  {"id": 101, "title": "VP of Engineering", "absolute_url": "https://job-boards.greenhouse.io/acmeco/jobs/101", "location": {"name": "Washington, DC"}, "updated_at": "2026-12-01T10:00:00Z"},
-  {"id": 102, "title": "Senior Tax Director", "absolute_url": "https://job-boards.greenhouse.io/acmeco/jobs/102", "location": {"name": "Remote"}, "updated_at": "2026-12-01T10:00:00Z"},
-  {"id": 103, "title": "Director of Engineering, AI Platform", "absolute_url": "https://job-boards.greenhouse.io/acmeco/jobs/103", "location": {"name": "Remote, US"}, "updated_at": "2026-12-02T10:00:00Z"}
-]}
+{
+  "jobs": [
+    {
+      "id": 101,
+      "title": "VP of Engineering",
+      "absolute_url": "https://job-boards.greenhouse.io/acmeco/jobs/101",
+      "location": {
+        "name": "Washington, DC"
+      },
+      "updated_at": "2026-12-01T10:00:00Z",
+      "content": "&lt;p&gt;The base salary range for this role is $210,000 &amp;ndash; $260,000.&lt;/p&gt;"
+    },
+    {
+      "id": 102,
+      "title": "Senior Tax Director",
+      "absolute_url": "https://job-boards.greenhouse.io/acmeco/jobs/102",
+      "location": {
+        "name": "Remote"
+      },
+      "updated_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "id": 103,
+      "title": "Director of Engineering, AI Platform",
+      "absolute_url": "https://job-boards.greenhouse.io/acmeco/jobs/103",
+      "location": {
+        "name": "Remote, US"
+      },
+      "updated_at": "2026-12-02T10:00:00Z"
+    }
+  ]
+}

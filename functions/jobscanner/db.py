@@ -148,6 +148,14 @@ def tx():
         con.close()
 
 
+# Columns added after the first release: (table, column, sqlite type, postgres type)
+ADDED_COLUMNS = [
+    ("jobs", "salary_min", "INTEGER", "INT"),
+    ("jobs", "salary_max", "INTEGER", "INT"),
+    ("jobs", "salary_text", "TEXT", "TEXT"),
+]
+
+
 def migrate() -> None:
     con = connect()
     try:
@@ -155,6 +163,11 @@ def migrate() -> None:
         if con.dialect == "postgres":
             con.raw.execute("SET client_min_messages = warning")
         con.script(schema)
+        for table, col, lite, pg in ADDED_COLUMNS:
+            if con.dialect == "postgres":
+                con.raw.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col} {pg}")
+            elif col not in {r[1] for r in con.raw.execute(f"PRAGMA table_info({table})").fetchall()}:
+                con.raw.execute(f"ALTER TABLE {table} ADD COLUMN {col} {lite}")
         con.commit()
     finally:
         con.close()

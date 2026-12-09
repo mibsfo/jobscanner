@@ -14,6 +14,7 @@ functions/                     All Python. Also the Firebase Functions source fo
     adapters.py                One reader per job system (Workday, Greenhouse, ...)
     discovery.py               Finds a company's job board and which reader fits
     scoring.py                 Title/location scoring, work-type detection, title similarity
+    salary.py                  Salary parsing (text and structured) and the minimum-salary filter
     scanner.py                 A scan run: fetch, score, upsert, apply ignore rules, notify
     scheduler.py               launchd / systemd / cron units, and the in-process scheduler
     catalog/companies.json     Shared company catalog (grown by pull requests)
@@ -51,9 +52,14 @@ scan itself when it's due.
 3. **Scoring**: a title is kept only if it matches a level term (seniority) and a field term (domain) and no skip
    term. Bonus rules, places of interest and work type add points. Score >= High threshold is a High match,
    >= Medium threshold Medium, otherwise Low; below the minimum it's dropped.
-4. **Store**: roles are upserted by `source_key` (`company|job id`). New roles that match an ignore rule are stored
+4. **Pay**: readers pull salary where the source has it (Lever `salaryRange`, Ashby compensation, the Greenhouse
+   description; otherwise any `$` figure in the posting data). Amounts are annual USD (hourly x 2080) in
+   `jobs.salary_min/max/text`. With a minimum set (Settings > Salary), To Review roles whose top of range is below
+   `minimum x (1 - tolerance%)` are hidden at query time, so changing the setting applies instantly, and they're
+   left out of new-role alerts. Roles with no stated pay are never hidden.
+5. **Store**: roles are upserted by `source_key` (`company|job id`). New roles that match an ignore rule are stored
    hidden. Roles that disappear from a board are flagged `active = false`.
-5. **Triage** in the website; every status change is recorded in `status_history`.
+6. **Triage** in the website; every status change is recorded in `status_history`.
 
 ## Data model
 
@@ -63,7 +69,7 @@ scan itself when it's due.
 | `jobs` | Relational columns for filtering, plus `raw` (posting as the source returned it) and `doc` (normalized JSON the API serves) |
 | `ignore_rules` | Rules created by the Ignore statuses |
 | `status_history` | Every status change |
-| `settings` | `scoring`, `locations`, `work_types`, `schedule`, `onboarding` as JSON |
+| `settings` | `scoring`, `locations`, `work_types`, `salary`, `schedule`, `onboarding` as JSON |
 | `scan_runs` | Per-run totals, per-source counts and errors |
 
 `jobs.doc` is exactly what the API returns, so a Firestore version only needs a new `repo.py`.

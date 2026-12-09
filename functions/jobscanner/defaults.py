@@ -34,5 +34,9 @@ ONBOARDING = {"completed": False}
 # succeeded within `min_hours_between` hours, so two schedulers never double up.
 SCHEDULE = {"time": "07:47", "builtin": False, "min_hours_between": 20}
 
+# Minimum salary (annual USD; 0 = off). Roles that don't state pay are always kept. A role is hidden when the
+# top of its posted range is more than `tolerance_pct` percent below `minimum`.
+SALARY = {"minimum": 0, "tolerance_pct": 25}
+
 SETTINGS = {"scoring": SCORING, "locations": LOCATIONS, "work_types": WORK_TYPES, "onboarding": ONBOARDING,
-            "schedule": SCHEDULE}
+            "schedule": SCHEDULE, "salary": SALARY}
