@@ -5,6 +5,16 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+### Added
+- Minimum salary filter (Settings > Salary). Roles that don't state pay are always kept; a To Review role is
+  hidden (moved to Ignored) when the top of its posted range is more than 25% (configurable) below the minimum.
+  Applies instantly and skips low-paying roles in new-role alerts. Reviewed and Applied roles are never hidden.
+- Pay extraction: Lever `salaryRange`, Ashby compensation (`includeCompensation=true`), Greenhouse job descriptions
+  (`content=true`, text dropped after reading) and any `$` figures in other sources' data. Shown on cards and in details.
+- Database columns `salary_min`, `salary_max`, `salary_text`, added automatically on upgrade.
+
 ### Fixed
 - Links to job postings and boards no longer send a referrer (`Referrer-Policy: no-referrer` on every page and
   API response, a `no-referrer` meta tag, and `rel="noopener noreferrer"` on every outbound link). Some sites,
@@ -52,7 +62,8 @@ First public version: setup wizard, company discovery, readers for Workday, Gree
 SmartRecruiters, iCIMS, Avature and several large consulting firms, scoring with match labels, ignore rules,
 responsive dashboard with light and dark modes, PostgreSQL storage, Firebase deploy configuration.
 
-[Unreleased]: https://github.com/mibsfo/jobscanner/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/mibsfo/jobscanner/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/mibsfo/jobscanner/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/mibsfo/jobscanner/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/mibsfo/jobscanner/releases/tag/v0.2.0
 [0.1.0]: https://github.com/mibsfo/jobscanner/commits/main

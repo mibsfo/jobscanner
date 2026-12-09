@@ -5,12 +5,12 @@ All JSON. Locally at `http://localhost:8787/api`; deployed under the same path v
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/api/jobs?view=&match=&work_type=&company=&q=&sort=` | `view`: inbox, reviewed, applied, ignored, all. `match`/`work_type` are comma lists. `sort`: score, newest, company. Returns `{jobs, counts}` |
-| GET | `/api/jobs/:id` | Job doc plus `raw` |
+| GET | `/api/jobs/:id` | Job doc plus `raw`. Docs include `salary: {min, max, text}` (annual USD) or `null` |
 | PATCH | `/api/jobs/:id` | `{status?, notes?}`. Status one of `to_review, reviewed, applied, ignore_similar, ignore_location, ignore_company`. Returns `{job, rule, counts}` |
 | GET | `/api/counts` | Counts per view, `new_today`, `high_inbox` |
 | GET/POST | `/api/companies` | List (with `ats_types`) / create |
 | PATCH/DELETE | `/api/companies/:id` | Update (e.g. `{enabled:false}`) / delete with its roles |
-| GET | `/api/settings` | `{scoring, locations, work_types, schedule, onboarding}` |
+| GET | `/api/settings` | `{scoring, locations, work_types, salary, schedule, onboarding}`. `salary` is `{minimum, tolerance_pct}` |
 | PUT | `/api/settings/:key` | Replace one settings block (regexes are validated) |
 | GET | `/api/rules` | Active ignore rules with hidden counts |
 | DELETE | `/api/rules/:id` | Remove a rule and restore its roles |

@@ -1,1 +1,18 @@
-[{"id": "abc-1", "text": "Head of Product", "hostedUrl": "https://jobs.lever.co/acme/abc-1", "categories": {"location": "New York"}, "workplaceType": "hybrid", "createdAt": 1764500000000}]
+[
+  {
+    "id": "abc-1",
+    "text": "Head of Product",
+    "hostedUrl": "https://jobs.lever.co/acme/abc-1",
+    "categories": {
+      "location": "New York"
+    },
+    "workplaceType": "hybrid",
+    "createdAt": 1764500000000,
+    "salaryRange": {
+      "min": 180000,
+      "max": 230000,
+      "currency": "USD",
+      "interval": "per-year-salary"
+    }
+  }
+]

@@ -1,2 +1,37 @@
-{"jobs": [{"id": "a1", "title": "Principal Engineer", "jobUrl": "https://jobs.ashbyhq.com/acme/a1", "location": "Chicago", "isRemote": true, "publishedAt": "2026-11-30T00:00:00Z", "isListed": true},
-          {"id": "a2", "title": "Hidden Role", "jobUrl": "https://jobs.ashbyhq.com/acme/a2", "location": "Chicago", "isListed": false}]}
+{
+  "jobs": [
+    {
+      "id": "a1",
+      "title": "Principal Engineer",
+      "jobUrl": "https://jobs.ashbyhq.com/acme/a1",
+      "location": "Chicago",
+      "isRemote": true,
+      "publishedAt": "2026-11-30T00:00:00Z",
+      "isListed": true,
+      "compensation": {
+        "compensationTierSummary": "$190K \u2013 $240K \u2022 Offers Equity",
+        "summaryComponents": [
+          {
+            "compensationType": "Salary",
+            "interval": "1 YEAR",
+            "currencyCode": "USD",
+            "minValue": 190000,
+            "maxValue": 240000
+          },
+          {
+            "compensationType": "EquityPercentage",
+            "minValue": 0.1,
+            "maxValue": 0.2
+          }
+        ]
+      }
+    },
+    {
+      "id": "a2",
+      "title": "Hidden Role",
+      "jobUrl": "https://jobs.ashbyhq.com/acme/a2",
+      "location": "Chicago",
+      "isListed": false
+    }
+  ]
+}

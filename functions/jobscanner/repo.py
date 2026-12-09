@@ -7,7 +7,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from . import defaults
+from . import defaults, salary
 from .db import J, now, placeholders, tx
 from .scoring import normalize_title, similar
 
@@ -20,9 +20,28 @@ VIEWS = {
     "ignored": "(j.status LIKE 'ignore_%' OR j.suppressed_by IS NOT NULL)",
     "all": "j.suppressed_by IS NULL",
 }
+
+
+def _below_salary_sql() -> str:
+    """SQL that is true for To Review roles under the salary floor (always false when the filter is off).
+    Reviewed and Applied roles are never hidden by it."""
+    fl = salary.floor(get_settings())
+    if fl is None:
+        return "1=0"
+    top = "COALESCE(j.salary_max, j.salary_min)"
+    return f"(j.status = 'to_review' AND {top} IS NOT NULL AND {top} < {int(fl)})"
+
+
+def views() -> dict:
+    below = _below_salary_sql()
+    v = dict(VIEWS)
+    v["inbox"] = f"{VIEWS['inbox']} AND NOT {below}"
+    v["all"] = f"{VIEWS['all']} AND NOT {below}"
+    v["ignored"] = f"({VIEWS['ignored']} OR {below})"
+    return v
 JOB_COLS = ("j.id, j.source_key, j.external_id, j.title, j.url, j.location, j.work_type, j.posted_text, j.score, "
             "j.match, j.reasons, j.status, j.status_changed_at, j.suppressed_by, j.notes, j.active, "
-            "j.first_seen_at, j.last_seen_at, c.id AS c_id, c.slug AS c_slug, c.name AS c_name, c.category AS c_category")
+            "j.first_seen_at, j.last_seen_at, j.salary_min, j.salary_max, j.salary_text, c.id AS c_id, c.slug AS c_slug, c.name AS c_name, c.category AS c_category")
 
 
 def make_doc(r: dict) -> dict:
@@ -35,6 +54,8 @@ def make_doc(r: dict) -> dict:
         "status": r["status"], "statusChangedAt": r["status_changed_at"], "suppressedBy": r["suppressed_by"],
         "notes": r["notes"], "active": bool(r["active"]), "firstSeenAt": r["first_seen_at"],
         "lastSeenAt": r["last_seen_at"],
+        "salary": ({"min": r["salary_min"], "max": r["salary_max"], "text": r["salary_text"] or ""}
+                   if r.get("salary_min") is not None or r.get("salary_max") is not None else None),
     }
 
 
@@ -79,6 +100,12 @@ def _validate_setting(key, value):
                 re.compile(p)
         for b in value["bonus"]:
             re.compile(b["pattern"])
+    if key == "salary":
+        m, t = value.get("minimum", 0), value.get("tolerance_pct", 25)
+        if not isinstance(m, (int, float)) or not 0 <= m <= 5_000_000:
+            raise ValueError("Minimum salary must be a number between 0 and 5,000,000.")
+        if not isinstance(t, (int, float)) or not 0 <= t <= 90:
+            raise ValueError("Tolerance must be between 0 and 90 percent.")
     if key == "schedule":
         if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value.get("time", "")):
             raise ValueError("Schedule time must be HH:MM (24-hour).")
@@ -157,7 +184,8 @@ def complete_onboarding(scoring: dict, locations: dict, work_types: dict, compan
 # --------------------------------------------------------------------------- jobs
 def list_jobs(view="inbox", match=None, work_type=None, company_id=None, q=None, new_days=None,
               sort="score", limit=500) -> dict:
-    where, params = [VIEWS.get(view, VIEWS["inbox"])], []
+    v = views()
+    where, params = [v.get(view, v["inbox"])], []
     if match:
         where.append(f"j.match IN ({placeholders(len(match))})"); params += match
     if work_type:
@@ -183,9 +211,11 @@ def _ago(**kw) -> str:
 
 
 def view_counts() -> dict:
-    parts = [f"SUM(CASE WHEN {cond} THEN 1 ELSE 0 END) AS v_{name}" for name, cond in VIEWS.items()]
-    parts += ["SUM(CASE WHEN j.first_seen_at >= ? AND j.suppressed_by IS NULL THEN 1 ELSE 0 END) AS new_today",
-              "SUM(CASE WHEN j.match = 'High' AND j.status = 'to_review' AND j.suppressed_by IS NULL THEN 1 ELSE 0 END) AS high_inbox"]
+    below = _below_salary_sql()
+    parts = [f"SUM(CASE WHEN {cond} THEN 1 ELSE 0 END) AS v_{name}" for name, cond in views().items()]
+    parts += [f"SUM(CASE WHEN j.first_seen_at >= ? AND j.suppressed_by IS NULL AND NOT {below} THEN 1 ELSE 0 END) AS new_today",
+              f"SUM(CASE WHEN j.match = 'High' AND j.status = 'to_review' AND j.suppressed_by IS NULL AND NOT {below} "
+              "THEN 1 ELSE 0 END) AS high_inbox"]
     with tx() as con:
         row = con.execute(f"SELECT {', '.join(parts)} FROM jobs j", (_ago(days=1),)).fetchone()
     return {k.removeprefix("v_"): int(v or 0) for k, v in row.items()}

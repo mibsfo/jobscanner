@@ -87,6 +87,21 @@ async function render(changedView = false) {
   await loadJobs(changedView);
 }
 
+// ------------------------------------------------------------------ salary
+const kUSD = (v) => `$${Math.round(v / 1000).toLocaleString()}K`;
+function payLabel(sal) {
+  if (!sal) return "";
+  return sal.min === sal.max || sal.max == null ? kUSD(sal.min ?? sal.max) : `${kUSD(sal.min)}–${kUSD(sal.max)}`;
+}
+function salaryFloor() {
+  const s = state.settings?.salary; if (!s || !s.minimum) return null;
+  return s.minimum * (1 - (s.tolerance_pct ?? 25) / 100);
+}
+function belowFloor(j) {
+  const f = salaryFloor(); if (f == null || !j.salary || j.status !== "to_review") return false;
+  return Math.max(j.salary.max ?? 0, j.salary.min ?? 0) < f;
+}
+
 async function loadJobs(animate = false) {
   const f = state.filters;
   const qs = new URLSearchParams({ view: state.route, sort: f.sort });
@@ -172,6 +187,7 @@ function cardHTML(j, i) {
     <div class="meta">
       ${j.location ? `<span class="loc"><i class="ph ph-map-pin"></i>${esc(j.location)}</span>` : ""}
       ${j.workType !== "unknown" ? `<span><i class="ph ph-${w.icon}"></i>${w.label}</span>` : ""}
+      ${j.salary ? `<span class="num" title="${esc(j.salary.text || "")}"><i class="ph ph-currency-dollar"></i>${payLabel(j.salary)}</span>` : ""}
       <span><i class="ph ph-clock"></i>Found ${ago(j.firstSeenAt)}</span>
     </div>
     ${j.reasons?.length ? `<div class="reasons">${esc(j.reasons.join(", "))}</div>` : ""}
@@ -179,6 +195,7 @@ function cardHTML(j, i) {
       <button class="status-btn" data-status="${j.status}" data-action="status" aria-haspopup="menu">
         <i class="ph ph-${hidden ? "eye-slash" : s.icon}"></i>${hidden ? "Hidden by rule" : s.label}<i class="ph ph-caret-down"></i></button>
       ${j.active ? "" : `<span class="tag">No longer listed</span>`}
+      ${belowFloor(j) ? `<span class="tag">Below pay minimum</span>` : ""}
       <span class="spacer"></span>
       <a class="icon-btn" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" data-action="open" aria-label="Open posting"><i class="ph ph-arrow-square-out"></i></a>
     </div>
@@ -316,6 +333,7 @@ function renderSheet() {
       <dl class="kv">
         <dt>Location</dt><dd>${esc(j.location || "Not listed")}</dd>
         <dt>Work type</dt><dd>${w.label}</dd>
+        <dt>Pay</dt><dd>${j.salary ? `<span class="num">${payLabel(j.salary)}</span>${j.salary.text ? ` <span class="help" style="margin:0">(posted: ${esc(j.salary.text)})</span>` : ""}${belowFloor(j) ? ", below your minimum" : ""}` : "Not stated"}</dd>
         <dt>Match</dt><dd>${esc(MATCH_LABEL[j.match])}, score <span class="num">${j.score}</span>${j.reasons?.length ? ` (${esc(j.reasons.join(", "))})` : ""}</dd>
         <dt>First found</dt><dd>${when(j.firstSeenAt)}</dd>
         <dt>Last seen</dt><dd>${when(j.lastSeenAt)}${j.active ? "" : " (no longer listed)"}</dd>
@@ -334,7 +352,7 @@ function renderSheet() {
 }
 
 // ------------------------------------------------------------------ settings
-const TABS = { companies: "Companies", locations: "Locations", work: "Work type", scoring: "Scoring", schedule: "Schedule", rules: "Ignore rules" };
+const TABS = { companies: "Companies", locations: "Locations", work: "Work type", scoring: "Scoring", salary: "Salary", schedule: "Schedule", rules: "Ignore rules" };
 async function renderSettings() {
   const tab = TABS[state.sub] ? state.sub : "companies";
   renderNav();
@@ -350,7 +368,7 @@ async function renderSettings() {
     const [comp, settings, rules] = await Promise.all([api("/api/companies"), api("/api/settings"), api("/api/rules")]);
     state.companies = comp.companies; state.atsTypes = comp.ats_types; state.settings = settings; state.rules = rules;
   } catch (e) { $("#tab").innerHTML = `<div class="banner"><i class="ph-fill ph-warning-circle"></i>${esc(e.message)}</div>`; return; }
-  ({ companies: tabCompanies, locations: tabLocations, work: tabWork, scoring: tabScoring, schedule: tabSchedule, rules: tabRules })[tab]();
+  ({ companies: tabCompanies, locations: tabLocations, work: tabWork, scoring: tabScoring, salary: tabSalary, schedule: tabSchedule, rules: tabRules })[tab]();
 }
 
 function tabCompanies() {
@@ -433,7 +451,7 @@ function confirmInline(btn, text) {
 
 async function saveSetting(key, value, btn) {
   btn && (btn.disabled = true);
-  try { state.settings = await api(`/api/settings/${key}`, { method: "PUT", body: value }); toast("Saved. Changes apply on the next scan."); }
+  try { state.settings = await api(`/api/settings/${key}`, { method: "PUT", body: value }); toast(key === "salary" ? "Saved. Your lists are updated." : "Saved. Changes apply on the next scan."); }
   catch (e) { toast(e.message); }
   btn && (btn.disabled = false);
 }
@@ -501,6 +519,33 @@ function tabScoring() {
     let bonus; try { bonus = JSON.parse($("#bonus").value); } catch { return toast("Bonus rules are not valid JSON"); }
     saveSetting("scoring", { ...s, min_score: +$("#min").value, thresholds: { high: +$("#th-h").value, medium: +$("#th-m").value },
       keywords: split("#kw"), exclude: split("#ex"), seniority: split("#sen"), domain: split("#dom"), bonus }, e.currentTarget);
+  };
+}
+
+function tabSalary() {
+  const s = structuredClone(state.settings.salary || { minimum: 0, tolerance_pct: 25 });
+  const hint = () => {
+    const min = +$("#sal-min").value || 0, tol = +$("#sal-tol").value || 0;
+    $("#sal-hint").innerHTML = min > 0
+      ? `Roles whose posted pay tops out below <strong class="num">${kUSD(min * (1 - tol / 100))}</strong> are hidden. Roles that don't state pay are always kept.`
+      : "Off. Set a minimum to start hiding low-paying roles.";
+  };
+  $("#tab").innerHTML = `<section class="panel"><h2>Minimum salary</h2>
+    <p>Hide roles that pay well under what you're after. Many postings don't list pay; those always stay.</p>
+    <div class="form-grid">
+      <div><label class="label" for="sal-min">Minimum base salary (USD per year, 0 = off)</label>
+        <input class="field num" id="sal-min" type="number" min="0" step="5000" value="${s.minimum || 0}" style="width:100%"></div>
+      <div><label class="label" for="sal-tol">Allow below the minimum by (%)</label>
+        <input class="field num" id="sal-tol" type="number" min="0" max="90" step="5" value="${s.tolerance_pct ?? 25}" style="width:100%"></div>
+    </div>
+    <p class="help" id="sal-hint"></p>
+    <p class="help">The top of the posted range is compared, so a $150K–$220K role passes a $250K minimum at 25%. Hourly rates count as 2,080 hours a year. Only US-dollar pay is read. Hidden roles move to Ignored and come back if you lower the minimum. Reviewed and Applied roles are never hidden.</p>
+    <div class="actions"><button class="btn primary" id="save">Save minimum</button></div></section>`;
+  hint();
+  $("#sal-min").oninput = hint; $("#sal-tol").oninput = hint;
+  $("#save").onclick = async (e) => {
+    await saveSetting("salary", { minimum: Math.max(0, Math.round(+$("#sal-min").value || 0)), tolerance_pct: Math.min(90, Math.max(0, +$("#sal-tol").value || 0)) }, e.currentTarget);
+    loadJobs();
   };
 }
 
@@ -593,6 +638,7 @@ $("#theme-toggle-m").onclick = toggleTheme;
   parseRoute();
   try {
     const st = await api("/api/settings");
+    state.settings = st;
     if (!st.onboarding?.completed) location.hash = "#/welcome", state.route = "welcome";
   } catch {}
   renderNav();
