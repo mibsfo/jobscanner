@@ -5,6 +5,11 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+### Fixed
+- Phone layout: the filters under the search box wrap onto two rows (match + firm, work type + sort)
+  instead of scrolling sideways; work-type chips drop their icons on phones to fit.
+- "1 high matches" now reads "1 high match".
+
 ## [0.3.2] - 2026-12-25
 
 ### Added
