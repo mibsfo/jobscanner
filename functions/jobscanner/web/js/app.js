@@ -172,7 +172,7 @@ function renderHead() {
   const el = $("#subhead"); if (!el) return;
   const n = state.jobs.length, c = state.counts;
   const parts = [`${n} ${n === 1 ? "role" : "roles"}`];
-  if (state.route === "inbox" && c.high_inbox) parts.push(`${c.high_inbox} high matches`);
+  if (state.route === "inbox" && c.high_inbox) parts.push(`${c.high_inbox} high match${c.high_inbox === 1 ? "" : "es"}`);
   if (c.new_today) parts.push(`${c.new_today} new today`);
   el.textContent = parts.join(", ");
 }

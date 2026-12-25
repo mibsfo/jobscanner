@@ -356,8 +356,16 @@ textarea.field { width: 100%; min-height: 110px; resize: vertical; line-height: 
   .page-head h1 { font-size: 26px; }
   .toolbar { margin: 0 -16px; padding: 10px 16px; }
   .search { flex-basis: 100%; max-width: none; }
-  .toolbar .scroll-x { display: flex; gap: 8px; overflow-x: auto; flex: 1 1 100%; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
-  .toolbar .scroll-x::-webkit-scrollbar { display: none; }
+  /* Filters wrap onto two rows (match + firm, work type + sort) instead of scrolling sideways */
+  .toolbar .scroll-x { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 100%; min-width: 0; }
+  .toolbar .scroll-x .segmented { order: 1; }
+  .toolbar .scroll-x #company { order: 2; }
+  .toolbar .scroll-x .chips { order: 3; flex-wrap: wrap; }
+  .toolbar .scroll-x #sort { order: 4; }
+  .toolbar .scroll-x select { flex: 1 1 0; min-width: 88px; width: auto; max-width: 100%; text-overflow: ellipsis; padding-left: 10px; padding-right: 6px; }
+  .toolbar .segmented button { padding: 6px 10px; }
+  .toolbar .chip { padding: 5px 10px; }
+  .toolbar .chip i { display: none; }
   .grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .panel { padding: 16px; }
   .panel-head .btn { margin-bottom: 14px; }
@@ -376,6 +384,12 @@ textarea.field { width: 100%; min-height: 110px; resize: vertical; line-height: 
   .loc-row .pattern { grid-column: 1 / -1; grid-row: 2; }
   .form-grid { grid-template-columns: 1fr; }
   .toasts { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 380px) {
+  .toolbar .scroll-x { gap: 6px; }
+  .toolbar .chips { gap: 4px; }
+  .toolbar .chip { padding: 5px 8px; }
+  .toolbar .segmented button { padding: 6px 8px; }
 }
 @media (min-width: 901px) { .scroll-x { display: contents; } }
 
