@@ -94,8 +94,16 @@ To create the role and database too (git checkout):
 ## Email digest (optional)
 
 Copy the `SMTP_*`, `DIGEST_TO` and `DIGEST_FROM` lines from `.env.example` into the data folder's `.env`.
-After each scan you get an email listing new roles (hidden ones excluded) and any sources that failed.
-On macOS you also get a notification.
+After each scan you get an email with one card per new role (company, title, match, location, work type,
+pay when posted, and a View posting button), sorted High first, plus any sources that failed. It uses no
+tables, so it reads well on a phone. Hidden roles are left out. On macOS you also get a notification.
+
+```bash
+jobscanner digest              # write a preview (digest-preview.html in the data folder) from To Review
+jobscanner digest --send       # email yourself a test digest
+```
+
+Set `JOBSCANNER_URL` to add an Open JobScanner button.
 
 ## Running a second copy (testing)
 
