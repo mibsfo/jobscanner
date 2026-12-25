@@ -52,3 +52,14 @@ pytest tests/test_catalog.py
 CI validates the file on every pull request. Every Monday the **Catalog check** workflow runs each entry
 against its live job board and opens (or comments on) an issue labeled `catalog-check` listing the entries
 that failed, so broken readers get noticed quickly.
+
+## Per-company search options
+
+Readers that search by keyword (Workday, Avature, iCIMS and the custom readers) use your scoring keywords.
+For a big board where that means many requests, set your own in the company's config:
+
+```json
+{"base": "https://careers.mantech.com/en_US/careers", "search_keywords": ["director", "vice president", "chief"], "max_pages": 20}
+```
+
+`search_keywords` replaces the global list for that company (Avature); `max_pages` caps pages per keyword.
