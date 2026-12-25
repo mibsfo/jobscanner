@@ -14,6 +14,7 @@ functions/                     All Python. Also the Firebase Functions source fo
     adapters.py                One reader per job system (Workday, Greenhouse, ...)
     discovery.py               Finds a company's job board and which reader fits
     scoring.py                 Title/location scoring, work-type detection, title similarity
+    digest.py                  The email digest (card layout) and SMTP sending
     salary.py                  Salary parsing (text and structured) and the minimum-salary filter
     scanner.py                 A scan run: fetch, score, upsert, apply ignore rules, notify
     scheduler.py               launchd / systemd / cron units, and the in-process scheduler

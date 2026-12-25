@@ -1,15 +1,11 @@
 """Run a scan: fetch every enabled company, score, upsert, apply learned ignore rules, notify."""
 from __future__ import annotations
 
-import html
-import os
-import smtplib
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
-from email.message import EmailMessage
 
-from . import repo
+from . import digest, repo
 from .adapters import ADAPTERS, Http
 from .db import J, now, placeholders, tx
 from . import salary as pay
@@ -114,7 +110,7 @@ def store(company: dict, kept: list, rules: list[dict], salary_floor: int | None
                          p.posted_text, r.score, r.match, J(r.reasons), suppress, J(p.raw), ts, ts, smin, smax, stext))
             if suppress is None and not pay.below(p.salary, salary_floor):
                 new.append({"company": company["name"], "title": p.title, "url": p.url, "location": p.location,
-                            "match": r.match, "score": r.score})
+                            "work_type": r.work_type, "salary": p.salary, "match": r.match, "score": r.score})
         if seen_keys:
             con.execute(f"UPDATE jobs SET active = ? WHERE company_id = ? AND source_key NOT IN ({placeholders(len(seen_keys))})",
                         (False, company["id"], *seen_keys))
@@ -131,29 +127,7 @@ def notify(new_jobs: list[dict], errors: dict) -> None:
     if sys.platform == "darwin" and new_jobs:
         subprocess.run(["osascript", "-e", f'display notification "{len(new_jobs)} new role(s)" '
                         'with title "JobScanner"'], check=False, capture_output=True)
-    env = {k: os.environ.get(k) for k in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "DIGEST_TO",
-                                          "DIGEST_FROM", "JOBSCANNER_URL")}
-    if not (env["SMTP_HOST"] and env["DIGEST_TO"]):
-        return
-    order = {"High": 0, "Medium": 1, "Low": 2}
-    rows = "".join(
-        f"<tr><td>{j['match']}</td><td>{html.escape(j['company'])}</td><td><a rel='noreferrer' href='{html.escape(j['url'])}'>"
-        f"{html.escape(j['title'])}</a></td><td>{html.escape(j['location'] or '')}</td></tr>"
-        for j in sorted(new_jobs, key=lambda j: (order[j["match"]], -j["score"])))
-    errs = "".join(f"<li>{html.escape(k)}: {html.escape(v)}</li>" for k, v in errors.items())
-    link = f"<p><a href='{env['JOBSCANNER_URL']}'>Open JobScanner</a></p>" if env["JOBSCANNER_URL"] else ""
-    body = (f"<h3>{len(new_jobs)} new role(s)</h3>{link}<table cellpadding=6>{rows}</table>"
-            + (f"<h4>Sources that failed</h4><ul>{errs}</ul>" if errs else ""))
-    msg = EmailMessage()
-    msg["Subject"] = f"JobScanner: {len(new_jobs)} new role(s)"
-    msg["To"], msg["From"] = env["DIGEST_TO"], env["DIGEST_FROM"] or env["SMTP_USER"]
-    msg.set_content("\n".join(f"[{j['match']}] {j['company']}: {j['title']} {j['url']}" for j in new_jobs))
-    msg.add_alternative(body, subtype="html")
     try:
-        with smtplib.SMTP(env["SMTP_HOST"], int(env["SMTP_PORT"] or 587), timeout=30) as s:
-            s.starttls()
-            if env["SMTP_USER"]:
-                s.login(env["SMTP_USER"], env["SMTP_PASS"] or "")
-            s.send_message(msg)
+        digest.send(new_jobs, errors)
     except Exception as e:
         print(f"email failed: {e}")

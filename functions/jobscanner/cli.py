@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+from pathlib import Path
 
 from . import __version__, config
 
@@ -94,6 +96,21 @@ def cmd_catalog(a) -> int:
     return 1 if bad else 0
 
 
+def cmd_digest(a) -> int:
+    from . import digest
+    jobs = digest.sample(a.limit)
+    if a.send:
+        if not digest.send(jobs, {}):
+            print("Email isn't set up: add SMTP_HOST and DIGEST_TO to the .env in your data folder (see .env.example).")
+            return 1
+        print(f"Sent a test digest with {len(jobs)} role(s).")
+        return 0
+    out = Path(a.preview or (config.HOME / "digest-preview.html"))
+    out.write_text(digest.render(jobs, {}, os.environ.get("JOBSCANNER_URL") or "http://localhost:8787")[2])
+    print(f"Wrote {out} with {len(jobs)} role(s) from To Review. Open it in a browser.")
+    return 0
+
+
 def cmd_uninstall(a) -> int:
     from .uninstall import run
     return run(delete_data=a.delete_data, yes=a.yes)
@@ -149,6 +166,12 @@ def main(argv=None) -> int:
     s = sub.add_parser("import-v0", help="import history from the original SQLite scanner")
     s.add_argument("path")
     s.set_defaults(fn=cmd_import)
+
+    s = sub.add_parser("digest", help="preview or send a test of the email digest")
+    s.add_argument("--preview", metavar="FILE", help="write the HTML here (default: digest-preview.html in the data folder)")
+    s.add_argument("--send", action="store_true", help="email a test digest to DIGEST_TO")
+    s.add_argument("--limit", type=int, default=8, help="how many To Review roles to include (default 8)")
+    s.set_defaults(fn=cmd_digest)
 
     s = sub.add_parser("uninstall", help="remove the scheduled scan (and, with --delete-data, your data)")
     s.add_argument("--delete-data", action="store_true", help="also delete the data folder (asks first)")

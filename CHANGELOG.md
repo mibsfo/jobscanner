@@ -5,6 +5,16 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-25
+
+### Changed
+- The email digest is now a mobile-friendly HTML email: one card per new role (company, title, match pill,
+  location, work type, pay, View posting button), High matches first, a summary header and a failed-sources card.
+  No tables; inline styles only. Plain-text version included.
+
+### Added
+- `jobscanner digest` writes a preview of the digest from your To Review list; `--send` emails a test.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added
@@ -62,7 +72,8 @@ First public version: setup wizard, company discovery, readers for Workday, Gree
 SmartRecruiters, iCIMS, Avature and several large consulting firms, scoring with match labels, ignore rules,
 responsive dashboard with light and dark modes, PostgreSQL storage, Firebase deploy configuration.
 
-[Unreleased]: https://github.com/mibsfo/jobscanner/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/mibsfo/jobscanner/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/mibsfo/jobscanner/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/mibsfo/jobscanner/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/mibsfo/jobscanner/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/mibsfo/jobscanner/releases/tag/v0.2.0
