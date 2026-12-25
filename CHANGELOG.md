@@ -5,6 +5,15 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-25
+
+### Added
+- ManTech in the company catalog (Avature).
+- Favicon matching the app's briefcase mark (SVG, ICO, PNG and Apple touch icon).
+- Avature reader: pages through results with `jobOffset` (some sites show only 6 per page), reads
+  `Location:`, `Posted Date:` and `Remote Type:` from result cards, drops tracking parameters from job links,
+  and accepts per-company `search_keywords` and `max_pages` in the company config.
+
 ## [0.3.1] - 2026-12-25
 
 ### Changed
@@ -72,7 +81,8 @@ First public version: setup wizard, company discovery, readers for Workday, Gree
 SmartRecruiters, iCIMS, Avature and several large consulting firms, scoring with match labels, ignore rules,
 responsive dashboard with light and dark modes, PostgreSQL storage, Firebase deploy configuration.
 
-[Unreleased]: https://github.com/mibsfo/jobscanner/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/mibsfo/jobscanner/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/mibsfo/jobscanner/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/mibsfo/jobscanner/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/mibsfo/jobscanner/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/mibsfo/jobscanner/compare/v0.2.0...v0.2.1

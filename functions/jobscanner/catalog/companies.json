@@ -122,6 +122,24 @@
           "board_url": "https://guidehouse.wd1.myworkdayjobs.com/External"
         },
         {
+          "slug": "mantech",
+          "name": "ManTech",
+          "category": "big",
+          "ats_type": "avature",
+          "config": {
+            "base": "https://careers.mantech.com/en_US/careers",
+            "search_keywords": [
+              "director",
+              "vice president",
+              "chief",
+              "CTO",
+              "partner"
+            ],
+            "max_pages": 20
+          },
+          "board_url": "https://careers.mantech.com/en_US/careers/SearchJobs"
+        },
+        {
           "slug": "accenture",
           "name": "Accenture",
           "category": "big",

@@ -132,24 +132,53 @@ def _ashby_pay(comp: dict) -> dict | None:
     return salary.parse(comp.get("compensationTierSummary") or "")
 
 
+_AV_FIELD = re.compile(r"\b(Location|Posted Date|Remote Type|Req #)(?:\s*:|(?<=#))\s*([^•|]+?)\s*(?=•|\||\bApply\b|$)", re.I)
+
+
+def _avature_card(text: str) -> dict:
+    """Pull 'Location: X • Posted Date: MM/DD/YYYY • Remote Type: Hybrid' style fields from a result card."""
+    f = {m.group(1).lower(): m.group(2).strip() for m in _AV_FIELD.finditer(text)}
+    if "location" not in f:                      # Deloitte style: "... | City, ST"
+        m = re.search(r"\|\s*([^|]+)$", text)
+        if m:
+            f["location"] = m.group(1).strip()
+    return f
+
+
 def avature(http: Http, cfg, keywords, max_pages):
-    """Avature career sites (Deloitte): /SearchJobs/<keyword> is server-rendered."""
+    """Avature career sites (Deloitte, ManTech): /SearchJobs/<keyword> is server-rendered.
+    Some sites ignore the page size and show a few results per page, so page with jobOffset until the
+    reported total (or an empty page), up to cfg["max_pages"] pages per keyword."""
     base = cfg["base"].rstrip("/")
+    page_cap = int(cfg.get("max_pages", max(max_pages, 10)))
     out = {}
-    for kw in _kws(cfg, keywords):
-        r = http.get(f"{base}/SearchJobs/{quote(kw)}?listFilterMode=1&jobRecordsPerPage=100")
-        for a in _soup(r.text).select('a[href*="/JobDetail/"]'):
-            t = _clean(a.get_text())
-            if not t:
-                continue
-            href = urljoin(base + "/", a["href"])
-            box = a.find_parent("article") or a.parent
-            loc = ""
-            if box:
-                m = re.search(r"\|\s*([^|]+)$", _clean(box.get_text(" ")))
-                loc = m.group(1) if m else ""
-            jid = href.rstrip("/").rsplit("/", 1)[-1]
-            out[jid] = Posting(jid, t, href, loc, "", {"title": t, "href": href, "card": _clean(box.get_text(" ")) if box else ""})
+    for kw in cfg.get("search_keywords") or _kws(cfg, keywords):
+        offset = 0
+        for _ in range(page_cap):
+            r = http.get(f"{base}/SearchJobs/{quote(kw)}?listFilterMode=1&jobRecordsPerPage=100&jobOffset={offset}")
+            total_m = re.search(r'aria-label="(\d[\d,]*) results"', r.text)
+            total = int(total_m.group(1).replace(",", "")) if total_m else None
+            found = 0
+            for a in _soup(r.text).select('a[href*="/JobDetail/"]'):
+                t = _clean(a.get_text())
+                if not t:
+                    continue
+                href = urljoin(base + "/", a["href"]).split("?")[0].split("#")[0]   # drop tracking params
+                box = a.find_parent("article") or a.parent
+                card = _clean(box.get_text(" ")) if box else ""
+                f = _avature_card(card)
+                posted = f.get("posted date", "")
+                m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4})$", posted)
+                if m:
+                    posted = f"{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}"
+                jid = href.rstrip("/").rsplit("/", 1)[-1]
+                found += 1
+                out[jid] = Posting(jid, t, href, f.get("location", ""), posted,
+                                   {"title": t, "href": href, "card": card, "remoteType": f.get("remote type", ""),
+                                    "req": f.get("req #", "")})
+            offset += found
+            if not found or (total is not None and offset >= total) or (total is None and found >= 100):
+                break
     return list(out.values())
 
 

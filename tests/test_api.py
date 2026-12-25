@@ -50,3 +50,11 @@ def test_no_referrer_everywhere(client):
         for line in f.read_text().splitlines():
             if 'target="_blank"' in line:
                 assert 'rel="noopener noreferrer"' in line and 'referrerpolicy="no-referrer"' in line, (f.name, line)
+
+
+def test_favicons_served(client):
+    page = client.get("/").data
+    for path, kind in (("/favicon.svg", "image/svg+xml"), ("/favicon.ico", "image/"), ("/apple-touch-icon.png", "image/png")):
+        assert path.encode() in page or path == "/favicon-32.png"
+        r = client.get(path)
+        assert r.status_code == 200 and r.mimetype.startswith(kind), path
