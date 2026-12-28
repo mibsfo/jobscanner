@@ -69,9 +69,11 @@ function renderNav() {
     item("applied", "check-circle", "Applied", c.applied) + item("ignored", "eye-slash", "Ignored", c.ignored) +
     item("all", "squares-four", "All Roles", c.all) +
     `<div class="nav-group">Manage</div>` + item("settings", "sliders-horizontal", "Settings") + item("scans", "arrows-clockwise", "Scans");
-  const m = (key, icon, label) => `<a href="#/${key}" ${state.route === key ? 'aria-current="page"' : ""}><i class="ph ph-${icon}"></i>${label}</a>`;
-  $("#mobile-bar").innerHTML = m("inbox", "tray", "Review") + m("applied", "check-circle", "Applied") +
-    m("all", "squares-four", "All") + m("ignored", "eye-slash", "Ignored") + m("settings", "sliders-horizontal", "Settings");
+  const m = (key, icon, label, full = label) =>
+    `<a href="#/${key}" aria-label="${full}" ${state.route === key ? 'aria-current="page"' : ""}><i class="ph ph-${icon}"></i><span>${label}</span></a>`;
+  $("#mobile-bar").innerHTML = m("inbox", "tray", "Review", "To Review") + m("reviewed", "eye", "Reviewed") +
+    m("applied", "check-circle", "Applied") + m("ignored", "eye-slash", "Ignored") + m("all", "squares-four", "All", "All Roles") +
+    m("scans", "arrows-clockwise", "Scans") + m("settings", "sliders-horizontal", "Settings");
   const last = state.runs[0];
   $("#last-scan").textContent = last ? `Scanned ${ago(last.finished_at || last.started_at)}` : "";
 }
