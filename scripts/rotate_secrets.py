@@ -193,7 +193,7 @@ def rotate_smtp(dry: bool) -> bool:
         webbrowser.open(page)
     else:
         print("  Open your email provider's app-password page in your browser.")
-    for attempt in range(3):
+    for _ in range(3):
         input("  3. Press Enter here once the new password is copied to your clipboard (or just press Enter to type it)... ")
         new = re.sub(r"\s+", "", clipboard_get())
         if not new or len(new) < 8 or len(new) > 64:
