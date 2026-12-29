@@ -7,7 +7,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from . import defaults, salary
+from . import defaults, regions as reg, salary
 from .db import J, now, placeholders, tx
 from .scoring import normalize_title, similar
 
@@ -41,7 +41,7 @@ def views() -> dict:
     return v
 JOB_COLS = ("j.id, j.source_key, j.external_id, j.title, j.url, j.location, j.work_type, j.posted_text, j.score, "
             "j.match, j.reasons, j.status, j.status_changed_at, j.suppressed_by, j.notes, j.active, "
-            "j.first_seen_at, j.last_seen_at, j.salary_min, j.salary_max, j.salary_text, c.id AS c_id, c.slug AS c_slug, c.name AS c_name, c.category AS c_category")
+            "j.first_seen_at, j.last_seen_at, j.salary_min, j.salary_max, j.salary_text, j.regions, c.id AS c_id, c.slug AS c_slug, c.name AS c_name, c.category AS c_category")
 
 
 def make_doc(r: dict) -> dict:
@@ -54,6 +54,7 @@ def make_doc(r: dict) -> dict:
         "status": r["status"], "statusChangedAt": r["status_changed_at"], "suppressedBy": r["suppressed_by"],
         "notes": r["notes"], "active": bool(r["active"]), "firstSeenAt": r["first_seen_at"],
         "lastSeenAt": r["last_seen_at"],
+        "regions": reg.decode(r.get("regions")),
         "salary": ({"min": r["salary_min"], "max": r["salary_max"], "text": r["salary_text"] or ""}
                    if r.get("salary_min") is not None or r.get("salary_max") is not None else None),
     }
@@ -88,6 +89,21 @@ def put_setting(key: str, value: Any) -> None:
     _validate_setting(key, value)
     with tx() as con:
         _upsert_setting(con, key, value)
+    if key == "locations":
+        assign_regions(value)
+
+
+def assign_regions(locations: dict | None = None, only_missing: bool = False) -> int:
+    """(Re)compute jobs.regions from the locations-of-interest items. Returns rows updated."""
+    compiled = reg.compile_items(locations if locations is not None else get_settings()["locations"])
+    with tx() as con:
+        where = "regions IS NULL" if only_missing else "1=1"
+        rows = con.execute(f"SELECT id, location FROM jobs WHERE {where}").fetchall()
+        for r in rows:
+            con.execute("UPDATE jobs SET regions = ? WHERE id = ?", (reg.encode(reg.assign(r["location"] or "", compiled)), r["id"]))
+        if rows:
+            refresh_docs(con)
+    return len(rows)
 
 
 def _validate_setting(key, value):
@@ -182,10 +198,25 @@ def complete_onboarding(scoring: dict, locations: dict, work_types: dict, compan
 
 
 # --------------------------------------------------------------------------- jobs
+def region_sql(region: str | None) -> tuple[str | None, list]:
+    """WHERE clause for a region filter: a region name, "remote" or "other"."""
+    if not region:
+        return None, []
+    if region == reg.REMOTE:
+        return "j.work_type = 'remote'", []
+    if region == reg.OTHER:
+        return "(COALESCE(j.regions, '') = '' AND COALESCE(j.work_type, '') <> 'remote')", []
+    # A region lists roles based there (hybrid, on-site or unstated); remote roles appear only under Remote.
+    return "(j.regions LIKE ? AND COALESCE(j.work_type, '') <> 'remote')", [f"%|{region}|%"]
+
+
 def list_jobs(view="inbox", match=None, work_type=None, company_id=None, q=None, new_days=None,
-              sort="score", limit=500) -> dict:
+              sort="score", limit=500, region=None) -> dict:
     v = views()
     where, params = [v.get(view, v["inbox"])], []
+    rsql, rparams = region_sql(region)
+    if rsql:
+        where.append(rsql); params += rparams
     if match:
         where.append(f"j.match IN ({placeholders(len(match))})"); params += match
     if work_type:
@@ -203,21 +234,24 @@ def list_jobs(view="inbox", match=None, work_type=None, company_id=None, q=None,
            f"ORDER BY {order} LIMIT ?")
     with tx() as con:
         jobs = [r["doc"] for r in con.execute(sql, (*params, limit))]
-    return {"jobs": jobs, "counts": view_counts()}
+    return {"jobs": jobs, "counts": view_counts(region)}
 
 
 def _ago(**kw) -> str:
     return (datetime.now(timezone.utc) - timedelta(**kw)).isoformat(timespec="seconds")
 
 
-def view_counts() -> dict:
+def view_counts(region: str | None = None) -> dict:
+    """Counts per view (and for the region, when one is selected)."""
     below = _below_salary_sql()
+    rsql, rparams = region_sql(region)
     parts = [f"SUM(CASE WHEN {cond} THEN 1 ELSE 0 END) AS v_{name}" for name, cond in views().items()]
     parts += [f"SUM(CASE WHEN j.first_seen_at >= ? AND j.suppressed_by IS NULL AND NOT {below} THEN 1 ELSE 0 END) AS new_today",
               f"SUM(CASE WHEN j.match = 'High' AND j.status = 'to_review' AND j.suppressed_by IS NULL AND NOT {below} "
               "THEN 1 ELSE 0 END) AS high_inbox"]
     with tx() as con:
-        row = con.execute(f"SELECT {', '.join(parts)} FROM jobs j", (_ago(days=1),)).fetchone()
+        row = con.execute(f"SELECT {', '.join(parts)} FROM jobs j" + (f" WHERE {rsql}" if rsql else ""),
+                          (_ago(days=1), *rparams)).fetchone()
     return {k.removeprefix("v_"): int(v or 0) for k, v in row.items()}
 
 

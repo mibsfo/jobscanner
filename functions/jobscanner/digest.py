@@ -50,19 +50,47 @@ def _card(j: dict) -> str:
 </div>'''
 
 
-def render(new_jobs: list[dict], errors: dict, app_url: str | None = None) -> tuple[str, str, str]:
-    """Return (subject, plain_text, html) for the digest."""
+SEVERAL, REMOTE, OTHER = "Several regions", "Remote", "Other locations"
+
+
+def group_by_region(jobs: list[dict], region_order: list[str] | None = None) -> list[tuple[str, list[dict]]]:
+    """Sections in settings order: each region, then roles in several regions, remote roles, everything else."""
+    buckets: dict[str, list[dict]] = {}
+    for j in jobs:
+        regs = j.get("regions") or []
+        key = REMOTE if j.get("work_type") == "remote" else regs[0] if len(regs) == 1 else SEVERAL if regs else OTHER
+        buckets.setdefault(key, []).append(j)
+    order = list(region_order or []) + [k for k in buckets if k not in (region_order or []) and k not in (SEVERAL, REMOTE, OTHER)]
+    order += [SEVERAL, REMOTE, OTHER]
+    return [(k, buckets[k]) for k in order if k in buckets]
+
+
+def _section(title: str, jobs: list[dict], show_title: bool) -> str:
+    head = (f'<div style="font-size:13px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:#5f5f66;'
+            f'margin:18px 6px 10px">{E(title)} <span style="font-weight:600;color:#86868b">&middot; {len(jobs)}</span></div>'
+            if show_title else "")
+    return head + "".join(_card(j) for j in jobs)
+
+
+def render(new_jobs: list[dict], errors: dict, app_url: str | None = None,
+           region_order: list[str] | None = None) -> tuple[str, str, str]:
+    """Return (subject, plain_text, html) for the digest, with roles split into region sections."""
     jobs = sorted(new_jobs, key=lambda j: (ORDER.get(j["match"], 3), -j.get("score", 0)))
+    sections = group_by_region(jobs, region_order)
+    titled = len(sections) > 1 or bool(region_order)
     counts = {m: sum(1 for j in jobs if j["match"] == m) for m in ORDER}
     summary = ", ".join(f"{n} {m.lower()}" for m, n in counts.items() if n)
     subject = f"JobScanner: {_plural(len(jobs), 'new role')}" if jobs else "JobScanner: some sources failed"
     if counts["High"]:
         subject += f" ({counts['High']} high match{'es' if counts['High'] != 1 else ''})"
 
-    text = [subject, ""]
-    for j in jobs:
-        extra = " | ".join(x for x in (j.get("location"), pay.label(j.get("salary"))) if x)
-        text.append(f"[{j['match']}] {j['company']}: {j['title']}" + (f" ({extra})" if extra else "") + f"\n  {j['url']}")
+    text = [subject]
+    for title, group in sections:
+        if titled:
+            text += ["", f"== {title} ({len(group)}) =="]
+        for j in group:
+            extra = " | ".join(x for x in (j.get("location"), pay.label(j.get("salary"))) if x)
+            text.append(f"[{j['match']}] {j['company']}: {j['title']}" + (f" ({extra})" if extra else "") + f"\n  {j['url']}")
     if errors:
         text += ["", "Sources that failed:"] + [f"- {k}: {v}" for k, v in errors.items()]
     if app_url:
@@ -94,7 +122,7 @@ def render(new_jobs: list[dict], errors: dict, app_url: str | None = None) -> tu
       {f'<div style="font-size:15px;line-height:22px;color:#5f5f66;margin-top:4px">{E(summary.capitalize())}</div>' if summary else ''}
       {button}
     </div>
-    {"".join(_card(j) for j in jobs)}
+    {"".join(_section(t, g, titled) for t, g in sections)}
     {failed}
     <div style="font-size:12px;line-height:18px;color:#86868b;text-align:center;padding:12px 6px 0">
       Sent by JobScanner after today's scan. Roles you've hidden aren't included.
@@ -112,7 +140,7 @@ def send(new_jobs: list[dict], errors: dict, to: str | None = None) -> bool:
     to = to or env["DIGEST_TO"]
     if not (env["SMTP_HOST"] and to):
         return False
-    subject, text, body = render(new_jobs, errors, env["JOBSCANNER_URL"])
+    subject, text, body = render(new_jobs, errors, env["JOBSCANNER_URL"], _region_order())
     msg = EmailMessage()
     msg["Subject"], msg["To"], msg["From"] = subject, to, env["DIGEST_FROM"] or env["SMTP_USER"]
     msg.set_content(text)
@@ -125,10 +153,19 @@ def send(new_jobs: list[dict], errors: dict, to: str | None = None) -> bool:
     return True
 
 
+def _region_order() -> list[str]:
+    try:
+        from . import regions, repo
+        return regions.names(repo.get_settings()["locations"])
+    except Exception:
+        return []
+
+
 def sample(limit: int = 8) -> list[dict]:
     """Recent To Review roles from the database, shaped like a scan's new roles (for previews)."""
     from . import repo
     jobs = repo.list_jobs("inbox", sort="score")["jobs"][:limit]
     return [{"company": j["company"]["name"], "title": j["title"], "url": j["url"], "location": j.get("location"),
-             "work_type": j.get("workType"), "salary": j.get("salary"), "match": j["match"], "score": j["score"]}
+             "work_type": j.get("workType"), "salary": j.get("salary"), "match": j["match"], "score": j["score"],
+             "regions": j.get("regions") or []}
             for j in jobs]

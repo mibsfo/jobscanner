@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from . import digest, repo
 from .adapters import ADAPTERS, Http
 from .db import J, now, placeholders, tx
+from . import regions as reg
 from . import salary as pay
 from .scoring import Scorer, normalize_title
 
@@ -30,6 +31,8 @@ def run_scan(trigger: str = "cron", only: str | None = None, dry_run: bool = Fal
             log(f"Skipped: a scan already succeeded in the last {hours:g} hours.")
             return {"skipped": True}
     scorer = Scorer(settings)
+    region_items = reg.compile_items(settings["locations"])
+    repo.assign_regions(settings["locations"], only_missing=True)
     sc = settings["scoring"]
     http = Http(float(sc.get("request_delay", 0.6)))
     with tx() as con:
@@ -67,7 +70,7 @@ def run_scan(trigger: str = "cron", only: str | None = None, dry_run: bool = Fal
             for p, r in sorted(kept, key=lambda x: -x[1].score)[:10]:
                 log(f"    [{r.match} {r.score}] {p.title} | {p.location} | {r.work_type} | {pay.label(p.salary) or 'pay not stated'}")
             continue
-        new_jobs += store(c, kept, rules, pay.floor(settings))
+        new_jobs += store(c, kept, rules, pay.floor(settings), region_items)
 
     summary = {"postings": total_postings, "matches": total_matches, "new": len(new_jobs)}
     if not dry_run:
@@ -80,9 +83,12 @@ def run_scan(trigger: str = "cron", only: str | None = None, dry_run: bool = Fal
     return {"run_id": run_id, **summary, "errors": errors}
 
 
-def store(company: dict, kept: list, rules: list[dict], salary_floor: int | None = None) -> list[dict]:
+def store(company: dict, kept: list, rules: list[dict], salary_floor: int | None = None,
+          region_items=None) -> list[dict]:
     """Upsert matches for one company; mark its unseen jobs inactive. Returns newly inserted, visible jobs."""
     new, ts = [], now()
+    if region_items is None:
+        region_items = reg.compile_items(repo.get_settings()["locations"])
     with tx() as con:
         seen_keys = []
         for p, r in kept:
@@ -91,26 +97,29 @@ def store(company: dict, kept: list, rules: list[dict], salary_floor: int | None
             tnorm = normalize_title(p.title)
             sal = p.salary or {}
             smin, smax, stext = sal.get("min"), sal.get("max"), sal.get("text")
+            regs = reg.assign(p.location or "", region_items)
             existing = con.execute("SELECT id FROM jobs WHERE source_key = ?", (key,)).fetchone()
             if existing:
                 con.execute("""UPDATE jobs SET title = ?, title_norm = ?, url = ?, location = ?, work_type = ?,
                                  posted_text = ?, score = ?, match = ?, reasons = ?, raw = ?, active = ?, last_seen_at = ?,
-                                 salary_min = ?, salary_max = ?, salary_text = ?
+                                 salary_min = ?, salary_max = ?, salary_text = ?, regions = ?
                                WHERE id = ?""",
                             (p.title, tnorm, p.url, p.location, r.work_type, p.posted_text, r.score, r.match,
-                             J(r.reasons), J(p.raw), True, ts, smin, smax, stext, existing["id"]))
+                             J(r.reasons), J(p.raw), True, ts, smin, smax, stext, reg.encode(regs), existing["id"]))
                 continue
             suppress = next((rule["id"] for rule in rules
                              if repo.rule_matches(rule, company["id"], p.location, tnorm)), None)
             con.execute("""INSERT INTO jobs (source_key, company_id, external_id, title, title_norm, url, location,
                              work_type, posted_text, score, match, reasons, suppressed_by, raw, first_seen_at, last_seen_at,
-                             salary_min, salary_max, salary_text)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                             salary_min, salary_max, salary_text, regions)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                         (key, company["id"], p.external_id, p.title, tnorm, p.url, p.location, r.work_type,
-                         p.posted_text, r.score, r.match, J(r.reasons), suppress, J(p.raw), ts, ts, smin, smax, stext))
+                         p.posted_text, r.score, r.match, J(r.reasons), suppress, J(p.raw), ts, ts, smin, smax, stext,
+                         reg.encode(regs)))
             if suppress is None and not pay.below(p.salary, salary_floor):
                 new.append({"company": company["name"], "title": p.title, "url": p.url, "location": p.location,
-                            "work_type": r.work_type, "salary": p.salary, "match": r.match, "score": r.score})
+                            "work_type": r.work_type, "salary": p.salary, "match": r.match, "score": r.score,
+                            "regions": regs})
         if seen_keys:
             con.execute(f"UPDATE jobs SET active = ? WHERE company_id = ? AND source_key NOT IN ({placeholders(len(seen_keys))})",
                         (False, company["id"], *seen_keys))

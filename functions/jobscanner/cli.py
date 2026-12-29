@@ -106,7 +106,7 @@ def cmd_digest(a) -> int:
         print(f"Sent a test digest with {len(jobs)} role(s).")
         return 0
     out = Path(a.preview or (config.HOME / "digest-preview.html"))
-    out.write_text(digest.render(jobs, {}, os.environ.get("JOBSCANNER_URL") or "http://localhost:8787")[2])
+    out.write_text(digest.render(jobs, {}, os.environ.get("JOBSCANNER_URL") or "http://localhost:8787", digest._region_order())[2])
     print(f"Wrote {out} with {len(jobs)} role(s) from To Review. Open it in a browser.")
     return 0
 

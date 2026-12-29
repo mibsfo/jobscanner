@@ -16,3 +16,7 @@ build/
 dist/
 .pytest_cache/
 .ruff_cache/
+
+# Temporary transfer bundles (never commit)
+*.tgz
+.transfer/

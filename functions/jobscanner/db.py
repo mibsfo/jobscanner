@@ -153,6 +153,7 @@ ADDED_COLUMNS = [
     ("jobs", "salary_min", "INTEGER", "INT"),
     ("jobs", "salary_max", "INTEGER", "INT"),
     ("jobs", "salary_text", "TEXT", "TEXT"),
+    ("jobs", "regions", "TEXT", "TEXT"),
 ]
 
 

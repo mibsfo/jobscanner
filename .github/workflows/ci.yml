@@ -6,6 +6,13 @@ on:
   pull_request:
 
 jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secret guard (no .env, keys, archives or credentials in the repo)
+        run: python3 scripts/git-hooks/secret_guard.py all
+
   sqlite:
     runs-on: ubuntu-latest
     strategy:

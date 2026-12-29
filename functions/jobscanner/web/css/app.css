@@ -97,6 +97,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 36px 0 18px; flex-wrap: wrap; }
 .page-head h1 { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -0.022em; font-weight: 700; text-wrap: balance; }
 .page-head p { margin: 6px 0 0; color: var(--text-2); }
+.region-pick { position: relative; display: inline-flex; align-items: center; }
+.region-pick i { position: absolute; left: 11px; font-size: 16px; color: var(--accent); pointer-events: none; }
+.region-pick select.field { padding-left: 32px; min-width: 170px; font-weight: 550; }
 
 /* ------------------------------------------------------------------ toolbar */
 .toolbar {
@@ -306,7 +309,7 @@ textarea.field { width: 100%; min-height: 110px; resize: vertical; line-height: 
 .tabs { display: flex; gap: 6px; padding: 6px 0 18px; flex-wrap: wrap; }
 .rows { display: grid; gap: 10px; }
 .row { display: grid; gap: 10px; align-items: center; }
-.loc-row { grid-template-columns: minmax(140px, 1fr) minmax(200px, 2fr) 90px 34px; }
+.loc-row { grid-template-columns: minmax(130px, 1fr) minmax(200px, 2fr) minmax(120px, 0.8fr) 80px 34px; }
 .company-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .company-card { border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 8px; background: var(--surface-2); }
 .company-card.off { opacity: 0.6; }
@@ -354,6 +357,8 @@ textarea.field { width: 100%; min-height: 110px; resize: vertical; line-height: 
   .mobile-head .brand { padding: 0; }
   .page-head { padding: 14px 0 10px; }
   .page-head h1 { font-size: 26px; }
+  .page-head { align-items: center; }
+  .region-pick select.field { min-width: 0; max-width: 60vw; }
   .toolbar { margin: 0 -16px; padding: 10px 16px; }
   .search { flex-basis: 100%; max-width: none; }
   /* Filters wrap onto two rows (match + firm, work type + sort) instead of scrolling sideways */
@@ -383,6 +388,7 @@ textarea.field { width: 100%; min-height: 110px; resize: vertical; line-height: 
   .status-list { grid-template-columns: repeat(2, 1fr); }
   .loc-row { grid-template-columns: 1fr 80px 34px; }
   .loc-row .pattern { grid-column: 1 / -1; grid-row: 2; }
+  .loc-row [data-k="region"] { grid-column: 1 / -1; grid-row: 3; }
   .form-grid { grid-template-columns: 1fr; }
   .toasts { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }

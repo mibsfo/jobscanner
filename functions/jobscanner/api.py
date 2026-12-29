@@ -29,6 +29,10 @@ _scan_state = {"running": False, "last": None}
 def create_app(serve_web: bool = True) -> Flask:
     app = Flask(__name__, static_folder=None)
     app.json = _JSON(app)
+    try:
+        repo.assign_regions(only_missing=True)      # fill regions for roles stored before regions existed
+    except Exception as e:                          # never block startup on this
+        app.logger.warning("region backfill skipped: %s", e)
 
     @app.after_request
     def _no_referrer(resp):
@@ -55,7 +59,8 @@ def create_app(serve_web: bool = True) -> Flask:
         return jsonify(repo.list_jobs(
             view=request.args.get("view", "inbox"), match=arglist("match"), work_type=arglist("work_type"),
             company_id=request.args.get("company"), q=request.args.get("q") or None,
-            new_days=request.args.get("new_days"), sort=request.args.get("sort", "score")))
+            new_days=request.args.get("new_days"), sort=request.args.get("sort", "score"),
+            region=request.args.get("region") or None))
 
     @app.get("/api/jobs/<int:job_id>")
     def job(job_id):

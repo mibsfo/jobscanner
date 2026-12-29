@@ -31,6 +31,21 @@ Readers live in `functions/jobscanner/adapters.py` (see [docs/adding-companies.m
 2. Add a test in `tests/test_adapters.py` using the `fake_http` fixture, which serves fixtures by URL substring.
 3. Write the reader, register it in `ADAPTERS`, and add a fingerprint to `SIGNATURES` in `discovery.py`.
 
+## Secret guard
+
+`scripts/git-hooks/secret_guard.py` blocks commits and pushes containing `.env` files, keys, credential files,
+archives, files over 5 MB, secrets in code (tokens, passwords in connection URLs, `*_PASS=` values) and personal
+email addresses. CI runs it on every push. Install it for all your repos:
+
+```bash
+mkdir -p ~/.config/git/hooks
+cp scripts/git-hooks/{secret_guard.py,pre-commit,pre-push} ~/.config/git/hooks/
+chmod +x ~/.config/git/hooks/*
+git config --global core.hooksPath ~/.config/git/hooks
+```
+
+There is no override. If it flags a placeholder, use an obvious one (`CHANGE_ME`, `user:pass`, `<token>`).
+
 ## Style
 
 - Python 3.10+, `ruff check .` clean, no new runtime dependencies without a good reason.

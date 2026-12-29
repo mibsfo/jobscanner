@@ -5,6 +5,24 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
+### Security
+- Secret guard (`scripts/git-hooks/secret_guard.py`): pre-commit and pre-push hooks, plus a CI job, that block
+  `.env` files, keys, credential files, archives, large files, secrets in code and personal email addresses.
+- `.gitignore` covers `*.tgz` and `.transfer/`.
+
+### Added
+- Regions: each location of interest can name a region (for example "DC area"); roles get the regions their
+  location matches. A region picker on every list (plus Remote and Other locations) filters roles and the
+  counts, and is remembered on the device. Existing roles are assigned regions automatically.
+- The email digest is split into region sections (each region, roles in several regions, Remote, Other).
+- Seattle–Tacoma consulting firms in the catalog: Oliver Wyman, West Monroe, Point B, Logic20/20, Keystone
+  Strategy, Unify Consulting and Kalles Group (scanned), plus Slalom, Avanade, SEI, AIM Consulting, Plaster Group
+  and Fresh Consulting (links to check by hand). Seattle–Tacoma location preset.
+- Workday reader options: `search_keywords`, `search_prefix` and `title_regex`, for one brand on a shared
+  parent-company site (Oliver Wyman on Marsh McLennan's).
+
 ### Fixed
 - Phone menu shows all seven sections (adds Reviewed and Scans) with smaller labels; icons only on
   very narrow screens.
@@ -88,7 +106,8 @@ First public version: setup wizard, company discovery, readers for Workday, Gree
 SmartRecruiters, iCIMS, Avature and several large consulting firms, scoring with match labels, ignore rules,
 responsive dashboard with light and dark modes, PostgreSQL storage, Firebase deploy configuration.
 
-[Unreleased]: https://github.com/mibsfo/jobscanner/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/mibsfo/jobscanner/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/mibsfo/jobscanner/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/mibsfo/jobscanner/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/mibsfo/jobscanner/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/mibsfo/jobscanner/compare/v0.2.1...v0.3.0

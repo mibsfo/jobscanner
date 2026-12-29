@@ -1,0 +1,8 @@
+#!/bin/sh
+# Global secret guard on everything being pushed (catches commits made with --no-verify).
+exec_dir=$(dirname "$0")
+input=$(cat)
+printf '%s\n' "$input" | python3 "$exec_dir/secret_guard.py" pre-push || exit 1
+repo_hook="$(git rev-parse --git-dir)/hooks/pre-push"
+[ -x "$repo_hook" ] && [ "$repo_hook" != "$0" ] && { printf '%s\n' "$input" | exec "$repo_hook" "$@"; }
+exit 0

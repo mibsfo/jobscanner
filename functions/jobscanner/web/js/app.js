@@ -25,9 +25,21 @@ const WORK = {
 };
 const MATCH_LABEL = { High: "High match", Medium: "Medium match", Low: "Low match" };
 
+// The last region viewed is remembered on this device (localStorage can be unavailable: then it's per visit).
+const REGION_KEY = "jobscanner.region";
+function loadRegion() { try { return localStorage.getItem(REGION_KEY) || ""; } catch { return ""; } }
+function saveRegion(r) { try { r ? localStorage.setItem(REGION_KEY, r) : localStorage.removeItem(REGION_KEY); } catch { /* ignore */ } }
+function regionNames() {
+  const items = state.settings?.locations?.items || [];
+  return [...new Set(items.map((i) => (i.region || i.label || "").trim()).filter(Boolean))];
+}
+function regionOptions() {
+  return [...regionNames().map((n) => [n, n]), ["remote", "Remote"], ["other", "Other locations"]];
+}
+
 const state = {
   route: "inbox", sub: null,
-  filters: { match: [], work_type: [], company: "", q: "", sort: "score" },
+  filters: { match: [], work_type: [], company: "", q: "", sort: "score", region: loadRegion() },
   jobs: [], counts: {}, companies: [], atsTypes: [], settings: null, rules: [], runs: [], scanning: false, canScan: true,
   loading: false, error: null,
 };
@@ -111,6 +123,7 @@ async function loadJobs(animate = false) {
   if (f.work_type.length) qs.set("work_type", f.work_type.join(","));
   if (f.company) qs.set("company", f.company);
   if (f.q) qs.set("q", f.q);
+  if (f.region) qs.set("region", f.region);
   state.loading = !state.jobs.length || animate;
   if (state.loading) renderGrid(false);
   try {
@@ -121,6 +134,13 @@ async function loadJobs(animate = false) {
   renderNav(); renderHead(); renderGrid(animate);
 }
 
+function regionSelect() {
+  const f = state.filters, opts = regionOptions();
+  if (f.region && !opts.some(([v]) => v === f.region)) { f.region = ""; saveRegion(""); }   // region was removed
+  return `<option value="">All regions</option>` +
+    opts.map(([v, l]) => `<option value="${esc(v)}" ${v === f.region ? "selected" : ""}>${esc(l)}</option>`).join("");
+}
+
 function renderJobsShell() {
   const v = VIEWS[state.route];
   const f = state.filters;
@@ -129,7 +149,9 @@ function renderJobsShell() {
   const wt = Object.entries(WORK).filter(([k]) => k !== "unknown").map(([k, w]) =>
     `<button class="chip" data-wt="${k}" aria-pressed="${f.work_type.includes(k)}"><i class="ph ph-${w.icon}"></i>${w.label}</button>`).join("");
   $("#view").innerHTML = `
-    <header class="page-head"><div><h1>${v.title}</h1><p id="subhead">&nbsp;</p></div></header>
+    <header class="page-head"><div><h1>${v.title}</h1><p id="subhead">&nbsp;</p></div>
+      <label class="region-pick"><i class="ph ph-map-pin"></i><span class="sr-only">Region</span>
+        <select class="field" id="region">${regionSelect()}</select></label></header>
     <div class="toolbar" id="toolbar">
       <label class="search"><i class="ph ph-magnifying-glass"></i><span class="sr-only">Search roles</span>
         <input id="q" type="search" placeholder="Search title, firm or location" value="${esc(f.q)}"></label>
@@ -166,6 +188,7 @@ function renderJobsShell() {
   });
   $("#company").onchange = (e) => { f.company = e.target.value; loadJobs(); };
   $("#sort").onchange = (e) => { f.sort = e.target.value; loadJobs(); };
+  $("#region").onchange = (e) => { f.region = e.target.value; saveRegion(f.region); loadJobs(true); };
   const io = new IntersectionObserver(([en]) => $("#toolbar")?.classList.toggle("stuck", !en.isIntersecting), { threshold: 1 });
   io.observe($(".page-head"));
 }
@@ -176,7 +199,8 @@ function renderHead() {
   const parts = [`${n} ${n === 1 ? "role" : "roles"}`];
   if (state.route === "inbox" && c.high_inbox) parts.push(`${c.high_inbox} high match${c.high_inbox === 1 ? "" : "es"}`);
   if (c.new_today) parts.push(`${c.new_today} new today`);
-  el.textContent = parts.join(", ");
+  const r = regionOptions().find(([v]) => v === state.filters.region);
+  el.textContent = parts.join(", ") + (r ? ` in ${r[1]}` : "");
 }
 
 function cardHTML(j, i) {
@@ -215,12 +239,12 @@ function renderGrid(animate) {
   }
   if (!state.jobs.length) {
     const [h, p] = VIEWS[state.route].empty;
-    const filtered = state.filters.match.length || state.filters.work_type.length || state.filters.company || state.filters.q;
+    const filtered = state.filters.match.length || state.filters.work_type.length || state.filters.company || state.filters.q || state.filters.region;
     grid.className = "";
     grid.innerHTML = `<div class="empty"><i class="ph ph-${filtered ? "funnel" : VIEWS[state.route].icon}"></i>
       <h2>${filtered ? "No roles match these filters" : h}</h2><p>${filtered ? "Clear a filter to see more roles." : p}</p>
       ${filtered ? `<button class="btn" id="clear">Clear filters</button>` : state.route === "all" ? `<a class="btn primary" href="#/scans">Go to Scans</a>` : ""}</div>`;
-    $("#clear")?.addEventListener("click", () => { Object.assign(state.filters, { match: [], work_type: [], company: "", q: "" }); render(); });
+    $("#clear")?.addEventListener("click", () => { Object.assign(state.filters, { match: [], work_type: [], company: "", q: "", region: "" }); saveRegion(""); render(); });
     return;
   }
   grid.className = animate ? "grid enter" : "grid";
@@ -281,7 +305,7 @@ async function setStatus(job, status, { silent = false } = {}) {
   const rule = res.rule;
   const needsReload = rule || leaves;
   if (needsReload) {
-    const fresh = await api(`/api/jobs?${new URLSearchParams({ view: state.route, sort: state.filters.sort, ...(state.filters.match.length && { match: state.filters.match.join(",") }), ...(state.filters.work_type.length && { work_type: state.filters.work_type.join(",") }), ...(state.filters.company && { company: state.filters.company }), ...(state.filters.q && { q: state.filters.q }) })}`);
+    const fresh = await api(`/api/jobs?${new URLSearchParams({ view: state.route, sort: state.filters.sort, ...(state.filters.match.length && { match: state.filters.match.join(",") }), ...(state.filters.work_type.length && { work_type: state.filters.work_type.join(",") }), ...(state.filters.company && { company: state.filters.company }), ...(state.filters.q && { q: state.filters.q }), ...(state.filters.region && { region: state.filters.region }) })}`);
     withTransition(() => { state.jobs = fresh.jobs; state.counts = fresh.counts; renderGrid(false); renderHead(); renderNav(); });
   } else {
     Object.assign(job, res.job);
@@ -453,7 +477,7 @@ function confirmInline(btn, text) {
 
 async function saveSetting(key, value, btn) {
   btn && (btn.disabled = true);
-  try { state.settings = await api(`/api/settings/${key}`, { method: "PUT", body: value }); toast(key === "salary" ? "Saved. Your lists are updated." : "Saved. Changes apply on the next scan."); }
+  try { state.settings = await api(`/api/settings/${key}`, { method: "PUT", body: value }); toast(key === "salary" ? "Saved. Your lists are updated." : key === "locations" ? "Saved. Regions are updated now; scores update on the next scan." : "Saved. Changes apply on the next scan."); }
   catch (e) { toast(e.message); }
   btn && (btn.disabled = false);
 }
@@ -463,11 +487,13 @@ function tabLocations() {
   const row = (l, i) => `<div class="row loc-row" data-i="${i}">
       <input class="field" aria-label="Label" data-k="label" value="${esc(l.label)}" placeholder="Label">
       <input class="field mono pattern" aria-label="Pattern" data-k="pattern" value="${esc(l.pattern)}" placeholder="McLean|Tysons|Reston">
+      <input class="field" aria-label="Region" data-k="region" value="${esc(l.region || "")}" placeholder="Region (optional)">
       <input class="field num" aria-label="Bonus points" data-k="bonus" type="number" min="0" max="10" value="${l.bonus}">
       <button class="icon-btn" data-del="${i}" aria-label="Remove"><i class="ph ph-trash"></i></button></div>`;
   const draw = () => {
     $("#tab").innerHTML = `<section class="panel"><h2>Locations of interest</h2>
-      <p>A role whose location matches a pattern gets the bonus points. Patterns are case-insensitive; separate alternatives with <code>|</code>.</p>
+      <p>A role whose location matches a pattern gets the bonus points. Patterns are case-insensitive; separate alternatives with <code>|</code>.
+        Give several locations the same <strong>region</strong> (for example "DC area") to filter by them together and group them in the email; a location with no region is a region of its own.</p>
       <div class="rows" id="locs">${loc.items.map(row).join("")}</div>
       <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap">
         <button class="btn" id="add-loc"><i class="ph ph-plus"></i>Add location</button>
@@ -478,7 +504,10 @@ function tabLocations() {
     $("#locs").onclick = (e) => { const d = e.target.closest("[data-del]"); if (d) { loc.items.splice(+d.dataset.del, 1); draw(); } };
     $("#add-loc").onclick = () => { loc.items.push({ label: "", pattern: "", bonus: 2 }); draw(); $("#locs .loc-row:last-child input").focus(); };
     $("#req").onchange = (e) => (loc.require_match = e.target.checked);
-    $("#save").onclick = (e) => saveSetting("locations", { ...loc, items: loc.items.filter((l) => l.pattern.trim()) }, e.currentTarget);
+    $("#save").onclick = async (e) => {
+      const items = loc.items.filter((l) => l.pattern.trim()).map((l) => { const x = { ...l, region: (l.region || "").trim() }; if (!x.region) delete x.region; return x; });
+      await saveSetting("locations", { ...loc, items }, e.currentTarget);
+    };
   };
   draw();
 }

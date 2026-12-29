@@ -62,4 +62,10 @@ For a big board where that means many requests, set your own in the company's co
 {"base": "https://careers.mantech.com/en_US/careers", "search_keywords": ["director", "vice president", "chief"], "max_pages": 20}
 ```
 
-`search_keywords` replaces the global list for that company (Avature); `max_pages` caps pages per keyword.
+`search_keywords` replaces the global list for that company (Avature and Workday); `max_pages` caps pages per keyword.
+
+When a brand shares its parent company's Workday site, narrow the search and the results:
+
+```json
+{"host": "mmc.wd1.myworkdayjobs.com", "tenant": "mmc", "site": "MMC", "search_prefix": "Oliver Wyman", "title_regex": "Oliver Wyman"}
+```

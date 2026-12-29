@@ -17,6 +17,8 @@ Runs on your machine. No accounts, no tracking, no third-party job site in the m
 - **Finds a company's job board for you.** Type a name or a careers page URL; JobScanner works out which
   hiring system the company uses and checks it can read it.
 - **First-run setup wizard.** Pick your places, work arrangements, role types and companies in four steps.
+- **Regions.** Group your locations into regions (say, DC area and Seattle–Tacoma), switch between them with one
+  picker that remembers your last choice, and get the daily email split by region.
 - **Salary floor.** Set a minimum in Settings; roles whose posted pay tops out more than 25% below it are hidden.
   Roles that don't state pay always stay. Pay is read from Greenhouse, Lever and Ashby, and from any posting text that has it.
 - **Match quality you can see.** Each role is scored and labeled High, Medium or Low match, by color and text.

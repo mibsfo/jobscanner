@@ -284,14 +284,135 @@
             "slug": "thoughtworks"
           },
           "board_url": "https://jobs.ashbyhq.com/thoughtworks"
-        },
+        }
+      ]
+    },
+    {
+      "group": "Seattle–Tacoma consulting firms",
+      "companies": [
         {
           "slug": "slalom",
           "name": "Slalom",
+          "category": "big",
+          "ats_type": "manual",
+          "config": {},
+          "board_url": "https://jobs.slalom.com/en_US/careersmarketplace/SearchJobs",
+          "note": "Seattle HQ. Its Avature job list is drawn by JavaScript, so it is listed as a link to check by hand."
+        },
+        {
+          "slug": "avanade",
+          "name": "Avanade",
+          "category": "big",
+          "ats_type": "manual",
+          "config": {},
+          "board_url": "https://www.avanade.com/en/career/search-jobs",
+          "note": "Seattle HQ. Custom job search; listed as a link to check by hand."
+        },
+        {
+          "slug": "oliver-wyman",
+          "name": "Oliver Wyman",
+          "category": "big",
+          "ats_type": "workday",
+          "config": {
+            "host": "mmc.wd1.myworkdayjobs.com",
+            "tenant": "mmc",
+            "site": "MMC",
+            "search_prefix": "Oliver Wyman",
+            "title_regex": "Oliver Wyman"
+          },
+          "board_url": "https://mmc.wd1.myworkdayjobs.com/MMC"
+        },
+        {
+          "slug": "west-monroe",
+          "name": "West Monroe",
+          "category": "boutique",
+          "ats_type": "greenhouse",
+          "config": {
+            "slug": "westmonroe4"
+          },
+          "board_url": "https://www.westmonroe.com/careers/job-search"
+        },
+        {
+          "slug": "point-b",
+          "name": "Point B",
+          "category": "boutique",
+          "ats_type": "lever",
+          "config": {
+            "slug": "pointb"
+          },
+          "board_url": "https://careers.pointb.com/job-search-results/"
+        },
+        {
+          "slug": "logic2020",
+          "name": "Logic20/20",
+          "category": "boutique",
+          "ats_type": "smartrecruiters",
+          "config": {
+            "company": "Logic2020Inc"
+          },
+          "board_url": "https://logic2020.com/careers/join-the-team/"
+        },
+        {
+          "slug": "sei",
+          "name": "SEI",
           "category": "boutique",
           "ats_type": "manual",
           "config": {},
-          "board_url": "https://jobs.slalom.com/en_US/careersmarketplace/SearchJobs"
+          "board_url": "https://www.sei.com/careers/open-positions/"
+        },
+        {
+          "slug": "keystone-strategy",
+          "name": "Keystone Strategy",
+          "category": "boutique",
+          "ats_type": "greenhouse",
+          "config": {
+            "slug": "keystonestrategy"
+          },
+          "board_url": "https://job-boards.greenhouse.io/keystonestrategy"
+        },
+        {
+          "slug": "unify-consulting",
+          "name": "Unify Consulting",
+          "category": "boutique",
+          "ats_type": "lever",
+          "config": {
+            "slug": "unifyconsulting"
+          },
+          "board_url": "https://jobs.lever.co/unifyconsulting"
+        },
+        {
+          "slug": "kalles-group",
+          "name": "Kalles Group",
+          "category": "boutique",
+          "ats_type": "greenhouse",
+          "config": {
+            "slug": "kallesgroup"
+          },
+          "board_url": "https://kallesgroup.com/about/careers/"
+        },
+        {
+          "slug": "aim-consulting",
+          "name": "AIM Consulting",
+          "category": "boutique",
+          "ats_type": "manual",
+          "config": {},
+          "board_url": "https://aimconsulting.com/careers/recent-jobs/"
+        },
+        {
+          "slug": "plaster-group",
+          "name": "Plaster Group",
+          "category": "boutique",
+          "ats_type": "manual",
+          "config": {},
+          "board_url": "https://at.plastergroup.com/careers"
+        },
+        {
+          "slug": "fresh-consulting",
+          "name": "Fresh Consulting",
+          "category": "boutique",
+          "ats_type": "manual",
+          "config": {},
+          "board_url": "https://www.freshconsulting.com/careers/"
         }
       ]
     }

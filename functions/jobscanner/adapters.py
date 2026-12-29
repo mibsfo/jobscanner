@@ -65,14 +65,21 @@ def _kws(cfg: dict, keywords: list[str]) -> list[str]:
 
 # --------------------------------------------------------------------------- ATS adapters
 def workday(http: Http, cfg, keywords, max_pages):
+    """Workday CXS API. Optional config: search_keywords (replaces your keywords for this company),
+    search_prefix (prepended to every search, e.g. a brand on a shared parent-company site) and
+    title_regex (keep only titles that match, e.g. "^Oliver Wyman")."""
     host, tenant, site = cfg["host"], cfg["tenant"], cfg["site"]
     api = f"https://{host}/wday/cxs/{tenant}/{site}/jobs"
+    prefix = (cfg.get("search_prefix") or "").strip()
+    keep = re.compile(cfg["title_regex"], re.I) if cfg.get("title_regex") else None
     out = {}
-    for kw in _kws(cfg, keywords):
+    for kw in cfg.get("search_keywords") or _kws(cfg, keywords):
         for page in range(max_pages):
-            body = {"appliedFacets": {}, "limit": 20, "offset": page * 20, "searchText": kw}
+            body = {"appliedFacets": {}, "limit": 20, "offset": page * 20, "searchText": f"{prefix} {kw}".strip()}
             posts = http.post(api, json=body, headers={"Accept": "application/json"}).json().get("jobPostings") or []
             for p in posts:
+                if keep and not keep.search(p.get("title", "")):
+                    continue
                 path = p.get("externalPath", "")
                 out[path] = Posting(path.rsplit("_", 1)[-1], p.get("title", ""), f"https://{host}/{site}{path}",
                                     p.get("locationsText", ""), p.get("postedOn", ""), p)
