@@ -40,6 +40,9 @@ SIGNATURES = [
      lambda m: ({"subdomain": m.group(1)}, f"https://{m.group(1)}.icims.com/jobs/search")),
     ("avature", re.compile(r"(https?://[a-z0-9.-]+)(/[A-Za-z_/-]*?careers[A-Za-z_]*)/SearchJobs", re.I),
      lambda m: ({"base": m.group(1) + m.group(2)}, f"{m.group(1)}{m.group(2)}/SearchJobs")),
+    ("oracle", re.compile(r"https?://([a-z0-9.-]+\.oraclecloud\.com)/hcmUI/CandidateExperience/([A-Za-z-]+)/sites/([A-Za-z0-9_-]+)", re.I),
+     lambda m: ({"host": m.group(1), "site": m.group(3), **({"lang": m.group(2)} if m.group(2) != "en" else {})},
+                f"https://{m.group(1)}/hcmUI/CandidateExperience/{m.group(2)}/sites/{m.group(3)}/jobs")),
     # Known systems without an adapter yet: keep as a manual link.
     ("manual", re.compile(r"https?://apply\.workable\.com/[A-Za-z0-9_-]+", re.I), lambda m: ({}, m.group(0))),
     ("manual", re.compile(r"https?://jobs\.jobvite\.com/[A-Za-z0-9_-]+", re.I), lambda m: ({}, m.group(0))),

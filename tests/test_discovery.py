@@ -6,11 +6,13 @@ from jobscanner.discovery import career_links, discover, find_signatures, slug_g
 def test_signatures():
     html = ('<iframe src="https://boards.greenhouse.io/embed/job_board?for=oddball"></iframe>'
             '<a href="https://pwc.wd3.myworkdayjobs.com/en-US/US_Experienced_Careers/job/x">x</a>'
-            '<a href="https://jobs.smartrecruiters.com/Visa1">v</a><a href="https://apply.workable.com/foo/">w</a>')
+            '<a href="https://jobs.smartrecruiters.com/Visa1">v</a><a href="https://apply.workable.com/foo/">w</a>'
+            '<a href="https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs?keyword=x">o</a>')
     found = {(c.ats_type, tuple(sorted(c.config.items()))) for c in find_signatures(html)}
     assert ("greenhouse", (("slug", "oddball"),)) in found
     assert ("workday", (("host", "pwc.wd3.myworkdayjobs.com"), ("site", "US_Experienced_Careers"), ("tenant", "pwc"))) in found
     assert ("smartrecruiters", (("company", "Visa1"),)) in found
+    assert ("oracle", (("host", "jpmc.fa.oraclecloud.com"), ("site", "CX_1001"))) in found
     assert any(t == "manual" for t, _ in found)
 
 

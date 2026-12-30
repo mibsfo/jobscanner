@@ -362,10 +362,43 @@ def smartrecruiters(http: Http, cfg, keywords, max_pages):
     return out
 
 
+def oracle(http: Http, cfg, keywords, max_pages):
+    """Oracle Recruiting Cloud (JPMorgan Chase): the public JSON API the site's own search page calls.
+    Optional config: location_id (Oracle's id for a country, state or city; keeps only roles listed there),
+    search_keywords (replaces your keywords for this company) and max_pages."""
+    host, site = cfg["host"], cfg["site"]
+    lang, size = cfg.get("lang", "en"), 200                    # the API returns at most 200 per request
+    api = f"https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions"
+    where = f",selectedLocationsFacet={cfg['location_id']}" if cfg.get("location_id") else ""
+    out = {}
+    for kw in cfg.get("search_keywords") or _kws(cfg, keywords):
+        term = quote('"' + kw.replace('"', "") + '"', safe="")   # encoded: , and ; separate finder arguments
+        for page in range(int(cfg.get("max_pages", max_pages))):
+            r = http.get(f"{api}?onlyData=true&expand=requisitionList.secondaryLocations&finder=findReqs;"
+                         f"siteNumber={site},limit={size},offset={page * size},sortBy=RELEVANCY{where},keyword={term}",
+                         headers={"Accept": "application/json"}).json()
+            res = (r.get("items") or [{}])[0]
+            jobs = res.get("requisitionList") or []
+            for p in jobs:
+                jid = str(p["Id"])
+                locs = [p.get("PrimaryLocation")] + [x.get("Name") for x in p.get("secondaryLocations") or []]
+                loc = " / ".join(dict.fromkeys(x for x in locs if x))
+                if p.get("WorkplaceType"):
+                    loc = f"{loc} ({p['WorkplaceType']})".strip()
+                raw = {k: v for k, v in p.items() if v not in (None, "", []) and k not in ("secondaryLocations", "workLocation")}
+                out[jid] = Posting(jid, _clean(p.get("Title")),
+                                   f"https://{host}/hcmUI/CandidateExperience/{lang}/sites/{site}/job/{jid}",
+                                   loc, (p.get("PostedDate") or "")[:10], raw)
+            if len(jobs) < size or (page + 1) * size >= (res.get("TotalJobsCount") or 0):
+                break
+    return list(out.values())
+
+
 ADAPTERS = {
     "smartrecruiters": smartrecruiters,
     "workday": workday, "greenhouse": greenhouse, "lever": lever, "ashby": ashby, "avature": avature,
     "kpmg": kpmg, "ey": ey, "ibm": ibm, "mckinsey": mckinsey, "bcg": bcg, "bain": bain, "icims": icims,
+    "oracle": oracle,
 }
 # "manual" companies are listed in the UI but not scanned.
 ATS_TYPES = sorted(ADAPTERS) + ["manual"]

@@ -9,7 +9,7 @@ const STEPS = [
 ];
 const WT = { onsite: ["buildings", "On-site"], hybrid: ["arrows-left-right", "Hybrid"], remote: ["house-line", "Remote"] };
 const ATS_LABEL = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", workday: "Workday", icims: "iCIMS",
-  smartrecruiters: "SmartRecruiters", avature: "Avature", manual: "Link only (checked by hand)" };
+  smartrecruiters: "SmartRecruiters", avature: "Avature", oracle: "Oracle Recruiting", manual: "Link only (checked by hand)" };
 
 let W = null;   // wizard state
 

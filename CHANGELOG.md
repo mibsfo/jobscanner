@@ -5,6 +5,11 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+### Added
+- Oracle Recruiting Cloud reader (`oracle`), with job board detection and an optional `location_id` to keep one
+  country, state or city.
+- JPMorgan Chase in the company catalog (United States roles).
+
 ## [0.4.0] - 2026-12-29
 
 ### Security

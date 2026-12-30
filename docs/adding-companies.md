@@ -17,6 +17,7 @@ lists the jobs (not the home page), or fill the fields by hand.
 | `workday` | `{"host": "acme.wd1.myworkdayjobs.com", "tenant": "acme", "site": "External"}` | `https://<host>/<site>` |
 | `icims` | `{"subdomain": "careers-acme"}` | `<subdomain>.icims.com` |
 | `avature` | `{"base": "https://careers.acme.com/en_US/careers"}` | the part before `/SearchJobs` |
+| `oracle` | `{"host": "acme.fa.oraclecloud.com", "site": "CX_1001"}` | `https://<host>/hcmUI/CandidateExperience/en/sites/<site>` |
 | `kpmg`, `ey`, `ibm`, `mckinsey`, `bcg`, `bain` | `{}` | one company each |
 | `manual` | `{}` | listed with a board link, never scanned |
 
@@ -55,14 +56,19 @@ that failed, so broken readers get noticed quickly.
 
 ## Per-company search options
 
-Readers that search by keyword (Workday, Avature, iCIMS and the custom readers) use your scoring keywords.
+Readers that search by keyword (Workday, Avature, iCIMS, Oracle and the custom readers) use your scoring keywords.
 For a big board where that means many requests, set your own in the company's config:
 
 ```json
 {"base": "https://careers.mantech.com/en_US/careers", "search_keywords": ["director", "vice president", "chief"], "max_pages": 20}
 ```
 
-`search_keywords` replaces the global list for that company (Avature and Workday); `max_pages` caps pages per keyword.
+`search_keywords` replaces the global list for that company (Avature, Workday and Oracle); `max_pages` caps pages per keyword (Avature and Oracle).
+
+Oracle sites can also be limited to one country, state or city with `"location_id"`. Its
+ids are listed under `locationsFacet` in the reply from
+`https://<host>/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList&finder=findReqs;siteNumber=<site>,facetsList=LOCATIONS,limit=1`.
+For example, `"location_id": "300000000289738"` keeps JPMorgan Chase to United States roles.
 
 When a brand shares its parent company's Workday site, narrow the search and the results:
 

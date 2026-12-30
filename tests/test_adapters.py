@@ -56,3 +56,26 @@ def test_avature_mantech_paging_and_fields(fake_http):
     assert (j.location, j.posted_text, j.raw["remoteType"], j.raw["req"]) == ("VA-Herndon", "2026-12-02", "Hybrid", "R72329")
     assert jobs["66001"].url.startswith("https://careers.mantech.com/en_US/careers/JobDetail/")
     assert jobs["1"].posted_text == "2026-01-02" and jobs["4"].raw["remoteType"] == "Hybrid"
+
+
+def test_oracle_locations_paging_and_encoding(fake_http):
+    from jobscanner.adapters import ADAPTERS
+    first = fixture("oracle.json")
+    items = first["items"][0]["requisitionList"]
+    page1 = {"items": [{"TotalJobsCount": 201, "requisitionList": items + [{**items[1], "Id": str(i)} for i in range(198)]}]}
+    page2 = {"items": [{"TotalJobsCount": 201, "requisitionList": [{**items[1], "Id": "999"}]}]}
+    http = fake_http({"offset=0,": page1, "offset=200,": page2})
+    cfg = {"host": "jpmc.fa.oraclecloud.com", "site": "CX_1001", "location_id": "300000000289738"}
+    jobs = {j.external_id: j for j in ADAPTERS["oracle"](http, cfg, ["director, technology"], 3)}
+    assert len(http.calls) == 2 and len(jobs) == 201
+    assert all("selectedLocationsFacet=300000000289738," in u and "keyword=%22director%2C%20technology%22" in u for u in http.calls)
+    j = jobs["210000001"]
+    assert j.url == "https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/210000001"
+    assert j.location == "New York, NY, United States / Seattle, WA, United States" and j.posted_text == "2026-12-01"
+    assert "secondaryLocations" not in j.raw and "Department" not in j.raw
+    assert jobs["210000002"].location == "McLean, VA, United States (Hybrid)"
+
+
+def test_oracle_no_results(fake_http):
+    empty = {"items": [{"TotalJobsCount": 0, "requisitionList": []}]}
+    assert run("oracle", {"host": "acme.fa.oraclecloud.com", "site": "CX_1"}, {"oraclecloud.com": empty}, fake_http) == []

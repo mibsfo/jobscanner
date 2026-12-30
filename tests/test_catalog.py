@@ -4,7 +4,8 @@ from jobscanner import config
 from jobscanner.adapters import ADAPTERS
 
 REQUIRED = {"greenhouse": {"slug"}, "lever": {"slug"}, "ashby": {"slug"}, "smartrecruiters": {"company"},
-            "workday": {"host", "tenant", "site"}, "icims": {"subdomain"}, "avature": {"base"}}
+            "workday": {"host", "tenant", "site"}, "icims": {"subdomain"}, "avature": {"base"},
+            "oracle": {"host", "site"}}
 
 
 def test_catalog_is_valid():

@@ -24,7 +24,7 @@ database. That is the core idea, and the roadmap keeps it.
 
 ## Later
 
-- **More job systems**: Workable, Jobvite, BambooHR, Recruitee, Teamtailor, Personio, Rippling, Oracle Recruiting Cloud.
+- **More job systems**: Workable, Jobvite, BambooHR, Recruitee, Teamtailor, Personio, Rippling.
 - **Smarter matching**: fetch descriptions for salary, clearance and work-type extraction; optional AI scoring and
   one-line "why this fits" with your own API key.
 - **Notifications**: Slack, Discord, ntfy and generic webhooks alongside email.

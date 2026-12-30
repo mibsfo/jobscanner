@@ -1,0 +1,34 @@
+{
+  "items": [
+    {
+      "TotalJobsCount": 2,
+      "requisitionList": [
+        {
+          "Id": "210000001",
+          "Title": "Executive Director, Agent Platform Lead",
+          "PostedDate": "2026-12-01",
+          "PrimaryLocationCountry": "US",
+          "WorkplaceType": "",
+          "Department": null,
+          "PrimaryLocation": "New York, NY, United States",
+          "secondaryLocations": [
+            {
+              "Name": "Seattle, WA, United States",
+              "CountryCode": "US"
+            }
+          ]
+        },
+        {
+          "Id": "210000002",
+          "Title": "Sr Principal Cybersecurity Architect",
+          "PostedDate": "2026-12-02",
+          "PrimaryLocationCountry": "US",
+          "WorkplaceType": "Hybrid",
+          "Department": null,
+          "PrimaryLocation": "McLean, VA, United States",
+          "secondaryLocations": []
+        }
+      ]
+    }
+  ]
+}

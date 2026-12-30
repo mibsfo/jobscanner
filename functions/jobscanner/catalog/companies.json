@@ -415,6 +415,23 @@
           "board_url": "https://www.freshconsulting.com/careers/"
         }
       ]
+    },
+    {
+      "group": "Banks and financial services",
+      "companies": [
+        {
+          "slug": "jpmorgan-chase",
+          "name": "JPMorgan Chase",
+          "category": "big",
+          "ats_type": "oracle",
+          "config": {
+            "host": "jpmc.fa.oraclecloud.com",
+            "site": "CX_1001",
+            "location_id": "300000000289738"
+          },
+          "board_url": "https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs"
+        }
+      ]
     }
   ]
 }

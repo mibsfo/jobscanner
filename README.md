@@ -13,7 +13,7 @@ Runs on your machine. No accounts, no tracking, no third-party job site in the m
 ## Features
 
 - **Reads company job boards directly.** Built-in readers for Workday, Greenhouse, Lever, Ashby, SmartRecruiters,
-  iCIMS and Avature, plus custom readers for several large consulting firms.
+  iCIMS, Avature and Oracle Recruiting, plus custom readers for several large consulting firms.
 - **Finds a company's job board for you.** Type a name or a careers page URL; JobScanner works out which
   hiring system the company uses and checks it can read it.
 - **First-run setup wizard.** Pick your places, work arrangements, role types and companies in four steps.
