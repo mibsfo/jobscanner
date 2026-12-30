@@ -131,8 +131,39 @@ def _plist(hh: int, mm: int) -> str:
 """
 
 
+def _file() -> Path | None:
+    """The file that holds our settings for this system's scheduler (None for cron)."""
+    return {"launchd": PLIST, "systemd": SYSTEMD_DIR / f"{UNIT}.service"}.get(backend())
+
+
+def installed() -> bool:
+    """True when the daily scan for *this* data folder is set up."""
+    f = _file()
+    if f:
+        return f.exists() and owned(f)
+    if not shutil.which("crontab"):
+        return False
+    return any(_our_cron(ln) for ln in subprocess.run(["crontab", "-l"], capture_output=True, text=True).stdout.splitlines())
+
+
+def installed_time() -> str:
+    """The time the installed job really runs at, which can differ from the saved setting. '' if unknown."""
+    try:
+        if backend() == "launchd":
+            t = plistlib.loads(PLIST.read_bytes())["StartCalendarInterval"]
+            return f"{t['Hour']:02d}:{t['Minute']:02d}"
+        if backend() == "systemd":
+            m = re.search(r"^OnCalendar=.* (\d\d:\d\d):00$", (SYSTEMD_DIR / f"{UNIT}.timer").read_text(), re.M)
+            return m.group(1) if m else ""
+    except (OSError, ValueError, KeyError, TypeError, plistlib.InvalidFileException):
+        pass
+    return ""
+
+
 def install(time_hhmm: str) -> str:
     hh, mm = (int(x) for x in time_hhmm.split(":"))
+    if _file() and _file().exists() and not owned(_file()):
+        raise RuntimeError(f"Another JobScanner copy already has a daily scan ({_file()}). Remove that one first.")
     config.LOG_DIR.mkdir(parents=True, exist_ok=True)
     b = backend()
     if b == "launchd":

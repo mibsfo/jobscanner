@@ -81,10 +81,12 @@ jobscanner service remove
 
 This keeps the website running from login on and restarts it if it stops: a launchd agent
 (`~/Library/LaunchAgents/io.github.jobscanner.server.plist`) on macOS, a systemd user service
-(`jobscanner-server.service`) on Linux. Settings > System has the same switch; it keeps the address and port the server
-was started with. Logs go to `logs/server.log` in the data folder. It is separate from the daily scan below.
+(`jobscanner-server.service`) on Linux. Settings > System has the same switch, with the port (default 8787, or
+`--port` above) and a link to the site. It keeps the address the server was started with. Logs go to `logs/server.log` in the data folder. It is separate from the daily scan below.
 
 ## Schedule the daily scan
+
+Turn on **Daily crawler** in Settings > System and pick a time, or use the command line:
 
 ```bash
 jobscanner schedule install              # daily at the time in Settings > Schedule (default 07:47)

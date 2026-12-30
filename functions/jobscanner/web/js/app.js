@@ -588,7 +588,7 @@ async function tabSchedule() {
   const s = structuredClone(info.settings);
   const sys = { launchd: "launchd agent (macOS)", systemd: "systemd user timer (Linux)", cron: "cron" }[info.backend];
   $("#tab").innerHTML = `<section class="panel"><h2>Daily scan</h2>
-    <p>Pick a time. Then either let the website run the scan while it's open, or install a system job that runs even when it isn't.</p>
+    <p>Pick a time. Then either let the website run the scan while it's open, or turn on the background crawler, which runs even when it isn't.</p>
     <div class="form-grid">
       <div><label class="label" for="s-time">Time</label><input class="field num" id="s-time" type="time" value="${esc(s.time)}" style="width:100%"></div>
       <div><label class="label" for="s-gap">Skip if a scan succeeded within (hours)</label><input class="field num" id="s-gap" type="number" min="1" max="72" value="${s.min_hours_between}" style="width:100%"></div>
@@ -596,12 +596,19 @@ async function tabSchedule() {
     <label class="toggle-row" style="margin-top:16px"><span>Run from the website<small>Scans at this time while <code>jobscanner serve</code> is running, and catches up when it starts.</small></span>
       <span class="switch"><input type="checkbox" id="s-builtin" ${s.builtin ? "checked" : ""}><span></span></span></label>
     <div class="actions"><button class="btn primary" id="save">Save schedule</button></div></section>
-  <section class="panel"><h2>System job</h2>
-    <p>Runs at the set time through your computer's ${esc(sys)}, and after it wakes if a run was missed. Status: <strong>${esc(info.status)}</strong></p>
-    <pre class="field mono" style="white-space:pre-wrap;margin:0">jobscanner schedule install</pre>
-    <p class="help">From a git checkout use <code>./jobscanner schedule install</code>. Remove it with <code>schedule remove</code>. Change the time here first, then install again.</p>
+  <section class="panel"><h2>Background crawler</h2>
+    <p>${info.installed ? `On, every day at <strong class="num">${esc(info.installed_time || s.time)}</strong>, through your computer's ${esc(sys)}.` : "Off. Turn it on to scan every day even when this website isn't running."}</p>
+    <div class="actions"><a class="btn" href="#/settings/system"><i class="ph ph-desktop"></i>Change in System</a></div>
   </section>`;
-  $("#save").onclick = (e) => saveSetting("schedule", { ...s, time: $("#s-time").value, min_hours_between: +$("#s-gap").value, builtin: $("#s-builtin").checked }, e.currentTarget);
+  $("#save").onclick = async (e) => {
+    const time = $("#s-time").value;
+    await saveSetting("schedule", { ...s, time, min_hours_between: +$("#s-gap").value, builtin: $("#s-builtin").checked }, e.currentTarget);
+    if (info.installed && time !== (info.installed_time || s.time)) {          // keep the background crawler on the same time
+      try { await api("/api/crawler", { method: "POST", body: { enabled: true, time } }); }
+      catch (err) { toast(`The background crawler still runs at ${info.installed_time || s.time}. ${err.message}`); }
+    }
+    if (state.route === "settings") tabSchedule();
+  };
 }
 
 function tabRules() {

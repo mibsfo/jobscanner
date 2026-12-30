@@ -172,6 +172,69 @@ def test_service_handover(client, calls, monkeypatch):
     monkeypatch.setattr(runtime, "SERVING", {"host": "0.0.0.0", "port": 8790})
     client.post("/api/service", json={"enabled": True}, headers=HDR)
     assert calls == [("install", "0.0.0.0", 8790), "stop"]
+    assert client.get("/api/system").json["service"]["port"] == 8790
+
+
+def test_service_port_change(client, calls, monkeypatch):
+    monkeypatch.setattr(runtime, "SERVING", {"host": "127.0.0.1", "port": 8787})
+    monkeypatch.setattr(runtime, "is_service", lambda: True)
+    monkeypatch.setattr(service, "rewrite", lambda h, p: calls.append(("rewrite", p)))
+    free = {"ok": False}
+    monkeypatch.setattr(runtime, "_port_free", lambda h, p: free["ok"])
+    r = client.post("/api/service", json={"enabled": True, "port": 9001}, headers=HDR)
+    assert r.status_code == 409 and "9001" in r.json["error"] and calls == []
+    for bad in (80, 70000, "9001"):
+        assert client.post("/api/service", json={"enabled": True, "port": bad}, headers=HDR).status_code == 400
+    free["ok"] = True
+    assert client.post("/api/service", json={"enabled": True, "port": 9001}, headers=HDR).json["port"] == 9001
+    assert calls == [("rewrite", 9001), "restart"]                      # never reinstalls itself while running
+    assert client.get("/api/settings").json["server"]["port"] == 9001
+
+
+def test_service_failure_keeps_old_port(client, monkeypatch):
+    def fail(*a):
+        raise RuntimeError("launchctl bootstrap failed")
+    monkeypatch.setattr(service, "install", fail)
+    monkeypatch.setattr(runtime, "_port_free", lambda h, p: True)
+    assert client.post("/api/service", json={"enabled": True, "port": 9001}, headers=HDR).status_code == 500
+    assert client.get("/api/settings").json["server"]["port"] is None
+
+
+def test_crawler_endpoint(client, monkeypatch):
+    seen = []
+    monkeypatch.setattr(scheduler, "install", lambda t: seen.append(t) or "ok")
+    monkeypatch.setattr(scheduler, "remove_all", lambda: seen.append("off") or [])
+    assert client.post("/api/crawler", json={"enabled": True, "time": "25:00"}, headers=HDR).status_code == 400
+    assert client.post("/api/crawler", json={"enabled": True, "time": "06:30"}, headers=HDR).status_code == 200
+    s = client.get("/api/settings").json["schedule"]
+    assert s["time"] == "06:30" and s["min_hours_between"] == 20
+    client.post("/api/crawler", json={"enabled": False}, headers=HDR)
+    assert seen == ["06:30", "off"]
+    assert client.post("/api/crawler", json={"enabled": True}, headers=HDR,
+                       environ_overrides={"REMOTE_ADDR": "192.168.1.9"}).status_code == 403
+
+
+@pytest.mark.parametrize("backend", ["launchd", "systemd"])
+def test_reads_installed_time_and_port(home, tmp_path, monkeypatch, backend):
+    monkeypatch.setattr(scheduler, "backend", lambda: backend)
+    monkeypatch.setattr(scheduler, "PLIST", tmp_path / "scan.plist")
+    monkeypatch.setattr(scheduler, "SYSTEMD_DIR", tmp_path)
+    monkeypatch.setattr(service, "PLIST", tmp_path / "server.plist")
+    monkeypatch.setattr(service, "UNIT_FILE", tmp_path / "server.service")
+    ran = []
+    monkeypatch.setattr(scheduler.subprocess, "run",
+                        lambda cmd, **k: ran.append(cmd) or SimpleNamespace(returncode=0, stdout="", stderr=""))
+    assert not scheduler.installed() and not service.installed()
+    scheduler.install("06:05")
+    service.install("0.0.0.0", 9002)
+    assert scheduler.installed() and scheduler.installed_time() == "06:05"
+    assert service.installed() and service.installed_port() == 9002
+    service.rewrite("0.0.0.0", 9003)
+    assert service.installed_port() == 9003 and ran
+    monkeypatch.setattr(config, "HOME", tmp_path / "other")               # a second copy leaves it alone
+    assert not scheduler.installed()
+    with pytest.raises(RuntimeError, match="Another JobScanner copy"):
+        scheduler.install("09:00")
 
 
 def test_scan_progress(client, monkeypatch):

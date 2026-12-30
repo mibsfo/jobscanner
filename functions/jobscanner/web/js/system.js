@@ -39,21 +39,31 @@ export async function tabSystem(settings, saveSetting) {
   catch (e) { $("#tab").innerHTML = `<div class="banner"><i class="ph-fill ph-warning-circle"></i>${esc(e.message)}</div>`; return; }
   renderBanner();
   if (!sys.update) { $("#tab").innerHTML = `<section class="panel"><h2>Restart needed</h2><p>Stop JobScanner and start it again, then reload this page.</p></section>`; return; }
-  const u = sys.update, sv = sys.service, inst = sys.install, here = sys.same_computer;
+  const u = sys.update, sv = sys.service, inst = sys.install, cr = sys.crawler, here = sys.same_computer;
   const pending = sys.disk_version && sys.disk_version !== u.current;
   const elsewhere = `<p class="help">Open JobScanner on the computer it runs on to change this.</p>`;
   $("#tab").innerHTML = `
   <section class="panel"><h2>Updates</h2>
     <p>You have JobScanner <strong class="num">${esc(u.current)}</strong>, installed with ${KIND[inst.kind]}. <span id="up-checked">${esc(checkedAt(u.checked_at))}</span></p>
     <div id="up-body">${updateBody(u, pending, inst)}</div>
-    <label class="toggle-row" style="margin-top:16px"><span>Check during the daily scan<small>Asks GitHub for the latest version. Nothing is installed until you choose to.</small></span>
+    <label class="toggle-row" style="margin-top:16px"><span>Check for updates to the JobScanner server during the daily scan<small>Asks GitHub for the latest version. Nothing is installed until you choose to.</small></span>
       <span class="switch"><input type="checkbox" id="up-auto" ${settings.updates?.auto_check !== false ? "checked" : ""}><span></span></span></label>
     <div class="actions"><button class="btn" id="up-check"><i class="ph ph-arrows-clockwise"></i>Check for updates</button></div></section>
   <section class="panel"><h2>Run in the background</h2>
-    <p>${sv.installed ? "JobScanner starts when you log in and restarts if it stops. No terminal window needed."
-      : "Optional. Start JobScanner when you log in and keep it running, with no terminal window open."}</p>
-    ${!sv.supported ? `<p class="help">Not available on this system. It needs launchd (macOS) or systemd (Linux).</p>` : here
-      ? `<div class="actions"><button class="btn ${sv.installed ? "" : "primary"}" id="svc"><i class="ph ph-power"></i>${sv.installed ? "Stop running in the background" : "Run in the background"}</button></div>` : elsewhere}</section>
+    <p>Two separate services. Each keeps working with no terminal window open.</p>
+    <div class="svc"><div class="svc-text"><strong>Daily crawler</strong>
+        <small>${cr.installed ? `Scans your companies every day at ${esc(clockTime(cr.time))}${cr.backend === "cron" ? "." : ", or when the computer next wakes up."}` : "Off. Turn it on to scan your companies every day."}</small></div>
+      <label class="svc-field">Time <input class="field num" id="cr-time" type="time" value="${esc(cr.time)}" ${here ? "" : "disabled"}></label>
+      <button class="btn primary" id="cr-save" hidden>Save</button>
+      <label class="switch"><input type="checkbox" id="cr-on" aria-label="Run the crawler every day" ${cr.installed ? "checked" : ""} ${here ? "" : "disabled"}><span></span></label></div>
+    <div class="svc"><div class="svc-text"><strong>JobScanner server</strong>
+        <small>${!sv.supported ? "Not available on this system. It needs launchd (macOS) or systemd (Linux)."
+          : sv.installed ? `Starts when you log in and restarts if it stops. <a href="${esc(serverUrl(sv.port))}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(serverUrl(sv.port))}</a>`
+          : "Off. Turn it on to start this website when you log in and keep it running."}</small></div>
+      <label class="svc-field">Port <input class="field num" id="svc-port" type="number" min="1024" max="65535" value="${sv.port}" ${here && sv.supported ? "" : "disabled"}></label>
+      <button class="btn primary" id="svc-save" hidden>Save</button>
+      <label class="switch"><input type="checkbox" id="svc-on" aria-label="Run the JobScanner server in the background" ${sv.installed ? "checked" : ""} ${here && sv.supported ? "" : "disabled"}><span></span></label></div>
+    ${here ? "" : elsewhere}</section>
   <section class="panel"><h2>Uninstall</h2>
     <p>Removes the daily scan and the background server, then stops JobScanner. You then delete the program with one command.</p>
     ${here ? `<label class="toggle-row"><span>Also delete my data<small>Roles, notes, statuses, settings and logs in <code>${esc(inst.data)}</code>. This can't be undone.${
@@ -73,7 +83,7 @@ export async function tabSystem(settings, saveSetting) {
   };
   wireUpdate();
   if (["running", "restarting"].includes(sys.job.state)) followUpdate(u.current);
-  $("#svc")?.addEventListener("click", (e) => toggleService(e.currentTarget, !sv.installed));
+  wireServices(cr, sv);
   const confirm = $("#un-confirm");
   if (confirm) {
     confirm.oninput = () => ($("#un-go").disabled = confirm.value.trim().toLowerCase() !== "uninstall");
@@ -127,15 +137,46 @@ async function waitFor(ready, seconds = 90) {
   return false;
 }
 
-async function toggleService(btn, on) {
-  btn.disabled = true;
+const serverUrl = (port) => `${location.protocol}//${location.hostname}:${port}/`;
+const clockTime = (hhmm) => { const [h, m] = hhmm.split(":"); return new Date(2000, 0, 1, +h, +m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
+
+function wireServices(cr, sv) {
+  const time = $("#cr-time"), port = $("#svc-port");
+  time.oninput = () => ($("#cr-save").hidden = !cr.installed || !time.value || time.value === cr.time);
+  port.oninput = () => ($("#svc-save").hidden = !sv.installed || !port.value || +port.value === sv.port);
+  const crawler = async (enabled) => {
+    try {
+      await api("/api/crawler", { method: "POST", body: { enabled, time: time.value || cr.time } });
+      toast(enabled ? `The crawler will run every day at ${clockTime(time.value || cr.time)}.` : "The daily crawler is off.");
+    } catch (e) { toast(e.message); }
+    tabReload();
+  };
+  $("#cr-on").onchange = (e) => crawler(e.target.checked);
+  $("#cr-save").onclick = () => crawler(true);
+  $("#svc-on").onchange = (e) => setServer(e.target.checked, +port.value);
+  $("#svc-save").onclick = () => setServer(true, +port.value);
+}
+
+async function setServer(enabled, port) {
+  const el = $(".svc:last-of-type .svc-text small") || {};
   try {
-    const r = await api("/api/service", { method: "POST", body: { enabled: on } });
-    if (on) { btn.innerHTML = '<i class="ph ph-circle-notch spin"></i>Moving to the background'; await waitFor((h) => h.service); }
-    else if (r.stops) goodbye("JobScanner has stopped", "It no longer runs in the background. Start it from a terminal when you need it:", "jobscanner serve");
-    else { toast("The background server was removed."); tabReload(); return; }
-  } catch (e) { toast(e.message); }
-  btn.disabled = false;
+    const r = await api("/api/service", { method: "POST", body: { enabled, port } });
+    if (enabled) {
+      el.innerHTML = `<i class="ph ph-circle-notch spin"></i> Starting on port ${r.port}. Keep this page open.`;
+      if (String(r.port) === (location.port || "80")) await waitFor((h) => h.service);
+      else await moveTo(r.port);
+    } else if (r.stops) goodbye("JobScanner has stopped", "It no longer runs in the background. Start it from a terminal when you need it:", "jobscanner serve");
+    else { toast("The background server is off."); tabReload(); }
+  } catch (e) { toast(e.message); tabReload(); }
+}
+
+// The server is moving to another port. We can't read its replies from this page, only see that it answers.
+async function moveTo(port) {
+  for (let i = 0; i < 60; i++) {
+    await sleep(1000);
+    try { await fetch(`${serverUrl(port)}api/health`, { mode: "no-cors", cache: "no-store" }); location.href = `${serverUrl(port)}#/settings/system`; return; } catch { /* not up yet */ }
+  }
+  toast(`JobScanner hasn't answered on port ${port} yet. Check logs/server.log in the data folder.`);
 }
 const tabReload = () => dispatchEvent(new HashChangeEvent("hashchange"));
 

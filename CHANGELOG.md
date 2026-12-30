@@ -5,6 +5,19 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-30
+
+### Added
+- Settings > System has two background services, each with its own switch: the **daily crawler**, with the time it
+  runs, and the **JobScanner server**, with its port and a link to open it. Changing the port moves the running
+  server and takes the page along.
+
+### Changed
+- System is a button beside "Run setup again" instead of a tab.
+- The update option is now called "Check for updates to the JobScanner server during the daily scan".
+- Saving a new time under Settings > Schedule also moves the background crawler. Before, it kept its old time.
+- `jobscanner schedule install` won't replace the daily scan of another data folder.
+
 ## [0.5.0] - 2026-12-30
 
 ### Added

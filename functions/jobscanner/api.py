@@ -208,6 +208,7 @@ def create_app(serve_web: bool = True) -> Flask:
     def schedule_info():
         from . import scheduler
         return jsonify(settings=repo.get_settings()["schedule"], status=scheduler.status(),
+                       installed=scheduler.installed(), installed_time=scheduler.installed_time(),
                        backend=scheduler.backend(), command=" ".join(scheduler.command()), cloud=config.IS_CLOUD)
 
     @app.get("/api/health")

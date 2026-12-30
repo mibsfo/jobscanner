@@ -89,6 +89,28 @@ def install(host: str = "127.0.0.1", port: int | None = None) -> str:
     return f"JobScanner now runs in the background on port {port} and starts when you log in ({_file()})"
 
 
+def installed_port() -> int | None:
+    """The port in the installed file. The saved setting, if any, wins when the server starts."""
+    try:
+        if scheduler.backend() == "launchd":
+            args = plistlib.loads(PLIST.read_bytes())["ProgramArguments"]
+        else:
+            args = shlex.split(next(ln for ln in UNIT_FILE.read_text().splitlines() if ln.startswith("ExecStart=")))
+        return int(args[args.index("--port") + 1])
+    except (OSError, ValueError, KeyError, IndexError, StopIteration, plistlib.InvalidFileException):
+        return None
+
+
+def rewrite(host: str, port: int) -> None:
+    """Record a new port while we are the background server. Reinstalling would stop us half way; instead the
+    caller saves the port setting and restarts, and `serve` reads the setting. This keeps the file in step."""
+    if scheduler.backend() == "launchd":
+        PLIST.write_bytes(plist(host, port))
+    else:
+        UNIT_FILE.write_text(unit(host, port))
+        subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
+
+
 def remove() -> list[str]:
     """Remove the background server. If we *are* that server, it stops a moment later so the caller can reply."""
     if not installed():

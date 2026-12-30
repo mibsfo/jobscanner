@@ -506,6 +506,18 @@ body.onboarding .main { padding-bottom: 64px; }
 .goodbye h1 { font-size: 24px; margin: 0 0 6px; }
 .goodbye pre.field { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; height: auto; }
 
+/* background services */
+.svc { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.svc + .svc { margin-top: 10px; }
+.svc-text { flex: 1; min-width: 0; }
+.svc-text strong { font-weight: 600; }
+.svc-text small { display: block; font-size: 13px; color: var(--text-3); overflow-wrap: anywhere; }
+.svc-field { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); }
+.svc-field .field { width: 124px; }
+.svc .switch { margin-left: 0; }
+.btn[hidden] { display: none; }
+@media (max-width: 640px) { .svc { flex-wrap: wrap; } .svc-text { flex-basis: 100%; } .svc .switch { margin-left: auto; } }
+
 /* scan arrows turn while a scan runs (Scan button and the Scans menu item) */
 .scanning a[href="#/scans"] > i, .scanning #scan > i { animation: spin 1.4s linear infinite; }
 

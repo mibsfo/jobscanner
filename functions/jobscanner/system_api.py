@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, request
 
-from . import config, repo, runtime, service, uninstall, updates
+from . import config, repo, runtime, scheduler, service, uninstall, updates
 
 
 class Refused(Exception):
@@ -61,6 +61,12 @@ def guard(this_computer: bool = False) -> None:
         raise Refused("Open JobScanner on the computer it runs on to do this.")
 
 
+def server_port() -> int:
+    """Port of the background server, or the one it would get."""
+    return (repo.get_settings()["server"].get("port") or (service.installed() and service.installed_port())
+            or runtime.SERVING.get("port") or config.API_PORT)
+
+
 def register(app: Flask, scan_lock) -> None:
     @app.errorhandler(Refused)
     def _refused(e):
@@ -88,7 +94,10 @@ def register(app: Flask, scan_lock) -> None:
                        install={"kind": kind, "remove_command": remove_cmd, "update_command": updates.manual_command(),
                                 "data": str(config.HOME), "postgres": not config.is_sqlite()},
                        service={"supported": service.supported(), "installed": service.installed(),
-                                "running": runtime.is_service()},
+                                "running": runtime.is_service(), "port": server_port()},
+                       crawler={"installed": scheduler.installed(), "backend": scheduler.backend(),
+                                "time": (scheduler.installed() and scheduler.installed_time())
+                                or repo.get_settings()["schedule"]["time"]},
                        same_computer=same_computer())
 
     @app.post("/api/update/check")
@@ -120,18 +129,50 @@ def register(app: Flask, scan_lock) -> None:
         guard(this_computer=True)
         no_scan()
         not_updating()
-        on = bool((request.get_json(force=True) or {}).get("enabled"))
-        was_service = runtime.is_service()
-        try:
-            if on:
-                msg = service.install(runtime.SERVING.get("host") or "127.0.0.1", runtime.SERVING.get("port"))
-                if not was_service:                   # hand the port over to the background server
-                    runtime.stop(message="JobScanner now runs in the background. You can close this window.")
-            else:
+        b = request.get_json(force=True) or {}
+        on, was_service = b.get("enabled") is True, runtime.is_service()
+        if not on:
+            try:
                 msg = "\n".join(service.remove()) or "The background server isn't installed."
+            except RuntimeError as e:
+                raise Refused(str(e), 500) from e
+            return jsonify(message=msg, stops=was_service)
+
+        port, host = b.get("port") or server_port(), runtime.SERVING.get("host") or "127.0.0.1"
+        ours = port == runtime.SERVING.get("port") or (service.installed() and port == server_port())
+        old = repo.get_settings()["server"]
+        repo._validate_setting("server", {"port": port})
+        if not ours and not runtime._port_free(host, port):
+            raise Refused(f"Port {port} is already used by another program. Pick another one.", 409)
+        repo.put_setting("server", {"port": port})
+        try:
+            if was_service:
+                service.rewrite(host, port)
+                runtime.restart()                     # comes back on the new port
+            else:
+                service.install(host, port)           # then hand over to the background server
+                runtime.stop(message="JobScanner now runs in the background. You can close this window.")
+        except (RuntimeError, OSError) as e:
+            repo.put_setting("server", old)
+            raise Refused(str(e), 500) from e
+        return jsonify(port=port, stops=False)
+
+    @app.post("/api/crawler")
+    def set_crawler():
+        guard(this_computer=True)
+        no_scan()                                     # reinstalling would stop a scheduled scan half way
+        b = request.get_json(force=True) or {}
+        try:
+            if b.get("enabled") is True:
+                sched = repo.get_settings()["schedule"]
+                sched["time"] = b.get("time") or sched["time"]
+                repo.put_setting("schedule", sched)   # validates the time
+                msg = scheduler.install(sched["time"])
+            else:
+                msg = "\n".join(scheduler.remove_all()) or "The daily crawler isn't installed."
         except RuntimeError as e:
             raise Refused(str(e), 500) from e
-        return jsonify(message=msg, stops=not on and was_service)
+        return jsonify(message=msg, installed=scheduler.installed(), time=repo.get_settings()["schedule"]["time"])
 
     @app.post("/api/uninstall")
     def do_uninstall():

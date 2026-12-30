@@ -41,5 +41,8 @@ SALARY = {"minimum": 0, "tolerance_pct": 25}
 # Look for a new JobScanner release after each full scan (one request to GitHub; nothing is installed by itself).
 UPDATES = {"auto_check": True}
 
+# Port of the background server. None = the one it was installed with (JOBSCANNER_PORT or 8787).
+SERVER = {"port": None}
+
 SETTINGS = {"scoring": SCORING, "locations": LOCATIONS, "work_types": WORK_TYPES, "onboarding": ONBOARDING,
-            "schedule": SCHEDULE, "salary": SALARY, "updates": UPDATES}
+            "schedule": SCHEDULE, "salary": SALARY, "updates": UPDATES, "server": SERVER}

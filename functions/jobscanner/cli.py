@@ -36,7 +36,8 @@ def cmd_serve(a) -> int:
     from .db import migrate
     migrate()
     repo.seed()
-    port = a.port or config.API_PORT
+    saved = repo.get_settings()["server"].get("port") if runtime.is_service() else None
+    port = saved or a.port or config.API_PORT
     if not a.no_scheduler:
         scheduler.start_builtin()
     print(f"JobScanner {__version__} at http://localhost:{port}   (data: {config.HOME})", flush=True)
@@ -65,7 +66,11 @@ def cmd_schedule(a) -> int:
         sched = {**sched, "time": a.time}
         repo.put_setting("schedule", sched)
     if a.action == "install":
-        print(scheduler.install(sched["time"]))
+        try:
+            print(scheduler.install(sched["time"]))
+        except RuntimeError as e:
+            print(e, file=sys.stderr)
+            return 1
     elif a.action == "remove":
         print(scheduler.uninstall())
     else:
@@ -76,11 +81,16 @@ def cmd_schedule(a) -> int:
 
 
 def cmd_service(a) -> int:
-    from . import service
+    from . import repo, service
+    from .db import migrate
     if a.action == "install":
         try:
-            print(service.install(a.host, a.port))
-        except RuntimeError as e:
+            migrate()
+            repo.seed()
+            port = a.port or repo.get_settings()["server"].get("port") or config.API_PORT
+            repo.put_setting("server", {"port": port})
+            print(service.install(a.host, port))
+        except (RuntimeError, ValueError) as e:
             print(e, file=sys.stderr)
             return 1
         print("If `jobscanner serve` is open in a terminal, stop it with Ctrl+C so this one can use the port.")

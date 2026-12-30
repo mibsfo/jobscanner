@@ -122,6 +122,10 @@ def _validate_setting(key, value):
             raise ValueError("Minimum salary must be a number between 0 and 5,000,000.")
         if not isinstance(t, (int, float)) or not 0 <= t <= 90:
             raise ValueError("Tolerance must be between 0 and 90 percent.")
+    if key == "server":
+        p = value.get("port")
+        if p is not None and (type(p) is not int or not 1024 <= p <= 65535):
+            raise ValueError("The port must be a number between 1024 and 65535.")
     if key == "schedule":
         if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value.get("time", "")):
             raise ValueError("Schedule time must be HH:MM (24-hour).")
