@@ -10,6 +10,8 @@ Runs on your machine. No accounts, no tracking, no third-party job site in the m
 
 ![Dashboard in light mode](docs/images/dashboard-light.png)
 
+<sub>The roles in these screenshots, and the companies offering them, are made up.</sub>
+
 ## Features
 
 - **Reads company job boards directly.** Built-in readers for Workday, Greenhouse, Lever, Ashby, SmartRecruiters,
@@ -25,7 +27,9 @@ Runs on your machine. No accounts, no tracking, no third-party job site in the m
 - **Triage that learns.** Mark roles To Review, Reviewed or Applied, or ignore them by similar title,
   location or company. Ignoring hides matching roles now and in every future scan, and can be undone.
 - **Works on any screen.** Cards on desktop and phone, light by default with a dark mode.
-- **Runs itself.** A daily scan via launchd (macOS) or a systemd timer (Linux) that catches up after sleep, or from the web server.
+- **Runs itself.** Two optional background services, each with its own switch in Settings: a daily crawler at the time
+  you pick, and the website itself. They use launchd on macOS and systemd on Linux.
+- **Shows its work.** Start a scan from the website and watch each company as it's checked.
 - **Stays current.** A banner tells you about new releases; update and restart from Settings with one click.
 - **Your data, portable.** SQLite out of the box; PostgreSQL if you want it. Each role is stored as columns and as JSON, ready to move to Firestore.
 
@@ -33,7 +37,8 @@ Runs on your machine. No accounts, no tracking, no third-party job site in the m
 | --- | --- |
 | ![Setup: location](docs/images/wizard-1-location.png) | ![Setup: roles](docs/images/wizard-2-roles.png) |
 | ![Setup: companies](docs/images/wizard-3-companies.png) | ![Role detail](docs/images/role-detail.png) |
-| ![Dark mode](docs/images/dashboard-dark.png) | ![Status menu](docs/images/status-menu.png) |
+| ![Live scan window](docs/images/scan-window.png) | ![Status menu](docs/images/status-menu.png) |
+| ![Settings: companies](docs/images/settings-companies.png) | ![Dark mode](docs/images/dashboard-dark.png) |
 
 <p align="center">
   <img src="docs/images/mobile-light.png" width="260" alt="Mobile, light">
@@ -48,8 +53,9 @@ You need **Python 3.10+**. macOS and Linux are supported (Windows under WSL).
 pipx install git+https://github.com/mibsfo/jobscanner.git
 jobscanner setup             # creates the data folder and a SQLite database
 jobscanner serve             # open http://localhost:8787 and follow the setup wizard
-jobscanner schedule install  # scan every morning (launchd on macOS, systemd on Linux)
 ```
+
+That's the last time you need the terminal for everyday use: the rest is on the [System page](#run-update-and-uninstall-from-the-website).
 
 Prefer a git checkout (to hack on it, or to keep data next to the code)? `./jobscanner` creates its own
 virtualenv and stores data in `./data`:
@@ -61,7 +67,54 @@ git clone https://github.com/mibsfo/jobscanner.git && cd jobscanner
 
 Want PostgreSQL instead of SQLite? See [docs/install.md](docs/install.md#postgresql-optional).
 
+## Run, update and uninstall from the website
+
+Open **Settings** and press the blue **System** button (http://localhost:8787/#/settings/system).
+
+![Settings, System: updates, background services and uninstall](docs/images/settings-system.png)
+
+The background and uninstall controls only work on the computer JobScanner runs on, not from your phone.
+
+### Start
+
+The very first start needs a terminal (`jobscanner serve`), because the website can't start itself. Then, under
+**Run in the background**:
+
+| Service | What the switch does | You can set |
+| --- | --- | --- |
+| **JobScanner server** | Starts the website when you log in and restarts it if it stops. Click the link to open it | Port (default 8787) |
+| **Daily crawler** | Scans your companies once a day, even when the website isn't running | Time |
+
+Change the time or port and press **Save**. Once the server is on, you can close the terminal window. Turning it off stops
+the website; start it again with `jobscanner serve`. To scan right away, open **Scans** and press **Scan now**.
+
+### Update
+
+![An update is available, with an Update and restart button](docs/images/update-available.png)
+
+1. JobScanner looks for a new release during the daily scan and shows a banner. To look now, press **Check for updates**.
+2. Press **Update and restart**. The page reloads on the new version when it's ready. Your data and settings are kept.
+
+Nothing is installed until you press the button. This works from version 0.5.0 on. From an older version, stop the server
+and update by hand once:
+
+| Installed with | Run |
+| --- | --- |
+| pipx | `pipx upgrade jobscanner && jobscanner setup && jobscanner serve` |
+| git checkout | `git pull && ./jobscanner setup && ./jobscanner serve` |
+
+### Uninstall
+
+1. Under **Uninstall**, choose whether to turn on **Also delete my data**. Deleted data can't be recovered.
+2. Type `uninstall` and press **Uninstall**. This removes both background services and stops JobScanner.
+3. The page then shows one last command that deletes the program itself, such as `pipx uninstall jobscanner`.
+   With a git checkout, your data is inside that folder by default, so copy `data/` elsewhere first if you want to keep it.
+
+A PostgreSQL database is never deleted. More detail: [updating](docs/install.md#updating), [uninstall](docs/install.md#uninstall).
+
 ## Commands
+
+Everything on the System page can also be done from a terminal. In a git checkout, use `./jobscanner`.
 
 | Command | What it does |
 | --- | --- |
