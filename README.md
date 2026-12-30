@@ -26,6 +26,7 @@ Runs on your machine. No accounts, no tracking, no third-party job site in the m
   location or company. Ignoring hides matching roles now and in every future scan, and can be undone.
 - **Works on any screen.** Cards on desktop and phone, light by default with a dark mode.
 - **Runs itself.** A daily scan via launchd (macOS) or a systemd timer (Linux) that catches up after sleep, or from the web server.
+- **Stays current.** A banner tells you about new releases; update and restart from Settings with one click.
 - **Your data, portable.** SQLite out of the box; PostgreSQL if you want it. Each role is stored as columns and as JSON, ready to move to Firestore.
 
 | | |
@@ -68,11 +69,13 @@ Want PostgreSQL instead of SQLite? See [docs/install.md](docs/install.md#postgre
 | `jobscanner serve` | Website and API on port 8787 (`--port`, or `JOBSCANNER_PORT`) |
 | `jobscanner scan` | Scan now. `--check` is a dry run; `--only NAME` scans one company |
 | `jobscanner schedule [install\|remove\|status]` | Daily scan as a launchd agent or systemd timer (`--time 06:30`) |
+| `jobscanner service [install\|remove\|status]` | Optional: keep the website running in the background from login on (`--host 0.0.0.0` for your phone) |
+| `jobscanner update` | Install the latest release (`--check` only looks) |
 | `jobscanner doctor` | Check the database, setup, companies, schedule and last scan |
 | `jobscanner where` | Show where data, settings and logs live |
 | `jobscanner catalog-check` | Check every company in the shared catalog can still be read |
 | `jobscanner digest` | Preview the email digest, or `--send` a test |
-| `jobscanner uninstall` | Remove the scheduled scan; `--delete-data` also deletes your data ([details](docs/install.md#uninstall)) |
+| `jobscanner uninstall` | Remove the scheduled scan and background server; `--delete-data` also deletes your data ([details](docs/install.md#uninstall)) |
 
 ## Docs
 

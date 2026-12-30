@@ -38,5 +38,8 @@ SCHEDULE = {"time": "07:47", "builtin": False, "min_hours_between": 20}
 # top of its posted range is more than `tolerance_pct` percent below `minimum`.
 SALARY = {"minimum": 0, "tolerance_pct": 25}
 
+# Look for a new JobScanner release after each full scan (one request to GitHub; nothing is installed by itself).
+UPDATES = {"auto_check": True}
+
 SETTINGS = {"scoring": SCORING, "locations": LOCATIONS, "work_types": WORK_TYPES, "onboarding": ONBOARDING,
-            "schedule": SCHEDULE, "salary": SALARY}
+            "schedule": SCHEDULE, "salary": SALARY, "updates": UPDATES}

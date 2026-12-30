@@ -1,4 +1,4 @@
-"""`jobscanner uninstall`: remove the scheduled scan and, if asked, the data folder.
+"""`jobscanner uninstall`: remove the scheduled scan, the background server and, if asked, the data folder.
 
 The program itself is removed with the tool that installed it (pipx, pip or deleting the git checkout);
 this prints the exact command. A PostgreSQL database is never dropped automatically.
@@ -47,9 +47,10 @@ def run(delete_data: bool = False, yes: bool = False, inp=input, out=print) -> i
     url = os.environ.get("DATABASE_URL") or config.DATABASE_URL
     home = config.HOME
 
-    out("Scheduled scans:")
-    removed = scheduler.remove_all()
-    for line in removed or ["  none installed"]:
+    from . import service
+    out("Scheduled scans and background server:")
+    removed = scheduler.remove_all() + service.remove()
+    for line in removed or ["none installed"]:
         out(f"  {line.strip()}")
 
     out("\nData:")

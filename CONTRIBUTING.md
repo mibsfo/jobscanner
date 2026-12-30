@@ -55,7 +55,8 @@ There is no override. If it flags a placeholder, use an obvious one (`CHANGE_ME`
 
 ## Releases (maintainers)
 
-1. Move the `[Unreleased]` notes in `CHANGELOG.md` under a new version heading and bump
+1. Installed copies offer a release to their users as soon as it is published, so `main` must be ready.
+   Move the `[Unreleased]` notes in `CHANGELOG.md` under a new version heading and bump
    `functions/jobscanner/__init__.py`.
 2. Commit, then `git tag vX.Y.Z && git push --tags`. The Release workflow tests, builds and publishes
    the GitHub release with that changelog section.

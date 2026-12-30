@@ -489,3 +489,45 @@ body.onboarding .main { padding-bottom: 64px; }
   .wiz-card > header h1 { font-size: 24px; }
   .inline { flex-wrap: wrap; } .inline .field { flex-basis: 100%; }
 }
+
+/* updates, uninstall */
+.banner.info { background: var(--accent-soft); }
+.banner.info > i { color: var(--accent); }
+.banner > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.banner .btn { flex: none; text-decoration: none; }
+.banner .btn i { color: inherit; font-size: inherit; }
+.onboarding #update-banner { display: none; }
+.notes { margin: 12px 0; font-size: 14px; }
+.notes summary { cursor: pointer; color: var(--accent); }
+.notes pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; color: var(--text-2); max-height: 320px; overflow: auto; margin: 8px 0 0; }
+.panel code { overflow-wrap: anywhere; }
+.goodbye { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.goodbye .panel { max-width: 560px; width: 100%; }
+.goodbye h1 { font-size: 24px; margin: 0 0 6px; }
+.goodbye pre.field { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; height: auto; }
+
+/* scan arrows turn while a scan runs (Scan button and the Scans menu item) */
+.scanning a[href="#/scans"] > i, .scanning #scan > i { animation: spin 1.4s linear infinite; }
+
+/* live scan window */
+.scan-window { position: fixed; z-index: 35; right: 20px; bottom: 20px; width: min(340px, calc(100vw - 24px)); border-radius: var(--r-card);
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-pop); overflow: hidden; font-size: 13px; animation: card-in 320ms var(--ease-out); }
+.scan-window header { display: flex; align-items: center; gap: 8px; padding: 10px 8px 10px 14px; }
+.scan-window header > i { color: var(--accent); font-size: 17px; }
+.scan-window header strong { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scan-window header > span { color: var(--text-3); }
+.scan-window header .icon-btn { width: 28px; height: 28px; }
+.scan-window.min .sw-body { display: none; }
+.scan-window.min #sw-min i { rotate: 180deg; }
+.sw-bar { height: 3px; background: var(--sunken); }
+.sw-bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width 400ms var(--ease-out); }
+.scan-window ol { list-style: none; margin: 0; padding: 8px 14px; max-height: 176px; overflow-y: auto; }
+.scan-window li { display: grid; grid-template-columns: 18px 1fr auto; gap: 6px; align-items: center; padding: 3px 0; color: var(--text-2); }
+.scan-window li span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scan-window li i { color: var(--hi-dot); }
+.scan-window li.now { color: var(--text); font-weight: 600; }
+.scan-window li.now i { color: var(--accent); }
+.scan-window li.err, .scan-window li.err i { color: var(--danger); }
+.scan-window footer { padding: 9px 14px; border-top: 1px solid var(--line); color: var(--text-2); }
+@media (max-width: 900px) { .scan-window { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); } .banner { flex-wrap: wrap; } .banner > span { flex-basis: 70%; } }
+@media (prefers-reduced-motion: reduce) { .scan-window { animation: none; } }

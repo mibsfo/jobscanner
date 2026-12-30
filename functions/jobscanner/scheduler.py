@@ -9,6 +9,8 @@ Two ways, both guarded by `schedule.min_hours_between` so they never double up:
 from __future__ import annotations
 
 import os
+import plistlib
+import re
 import shlex
 import shutil
 import subprocess
@@ -67,14 +69,36 @@ def start_builtin(poll_seconds: int = 60) -> threading.Thread | None:
 
 
 # --------------------------------------------------------------------------- system units
-def command() -> list[str]:
-    """How the OS should invoke a scan: the ./jobscanner wrapper, the installed command, or python -m."""
+def base_command() -> list[str]:
+    """How to run this copy: the ./jobscanner wrapper, the installed command, or python -m."""
     if os.environ.get("JOBSCANNER_CMD"):
-        return [os.environ["JOBSCANNER_CMD"], "scan", "--scheduled"]
-    exe = shutil.which("jobscanner")
-    if exe:
-        return [exe, "scan", "--scheduled"]
-    return [sys.executable, "-m", "jobscanner", "scan", "--scheduled"]
+        return [os.environ["JOBSCANNER_CMD"]]
+    exe = shutil.which("jobscanner", path=str(Path(sys.executable).parent)) or shutil.which("jobscanner")
+    return [exe] if exe else [sys.executable, "-m", "jobscanner"]
+
+
+def command() -> list[str]:
+    """How the OS should invoke a scan."""
+    return [*base_command(), "scan", "--scheduled"]
+
+
+def owned(path: Path) -> bool:
+    """Does this launchd/systemd file belong to our data folder? (A test copy must not touch the real one.)"""
+    try:
+        if path.suffix == ".plist":
+            home = plistlib.loads(path.read_bytes()).get("EnvironmentVariables", {}).get("JOBSCANNER_HOME")
+        else:
+            m = re.search(r"^Environment=(.*JOBSCANNER_HOME=.*)$", path.read_text(), re.M)
+            home = " ".join(shlex.split(m.group(1))).split("JOBSCANNER_HOME=", 1)[1] if m else None
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        return True
+    return not home or Path(home).expanduser().resolve() == config.HOME.resolve()
+
+
+def _our_cron(line: str) -> bool:
+    if "jobscanner" not in line.lower() or "scan" not in line:
+        return False
+    return "JOBSCANNER_HOME=" not in line or f"JOBSCANNER_HOME={shlex.quote(str(config.HOME))} " in line
 
 
 def backend() -> str:
@@ -156,15 +180,16 @@ def uninstall() -> str:
 
 
 def remove_all() -> list[str]:
-    """Remove every kind of scheduled scan this tool may have installed (used by `jobscanner uninstall`)."""
+    """Remove every kind of scheduled scan this copy may have installed (used by `jobscanner uninstall`)."""
     done = []
-    if PLIST.exists():
+    if PLIST.exists() and owned(PLIST):
         if shutil.which("launchctl"):
             subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}"], capture_output=True)
         PLIST.unlink(missing_ok=True)
         done.append(f"Removed the launchd agent ({PLIST})")
     timer = SYSTEMD_DIR / f"{UNIT}.timer"
-    if timer.exists() or (SYSTEMD_DIR / f"{UNIT}.service").exists():
+    svc = SYSTEMD_DIR / f"{UNIT}.service"
+    if (timer.exists() or svc.exists()) and owned(svc):
         if shutil.which("systemctl"):
             subprocess.run(["systemctl", "--user", "disable", "--now", f"{UNIT}.timer"], capture_output=True)
         for ext in ("timer", "service"):
@@ -175,7 +200,7 @@ def remove_all() -> list[str]:
     if shutil.which("crontab"):
         r = subprocess.run(["crontab", "-l"], capture_output=True, text=True)
         lines = r.stdout.splitlines() if r.returncode == 0 else []
-        keep = [ln for ln in lines if not ("jobscanner" in ln.lower() and "scan" in ln)]
+        keep = [ln for ln in lines if not _our_cron(ln)]
         if len(keep) != len(lines):
             subprocess.run(["crontab", "-"], input="\n".join(keep) + "\n", text=True, check=True)
             done.append(f"Removed {len(lines) - len(keep)} crontab line(s)")

@@ -11,6 +11,7 @@ from flask.json.provider import DefaultJSONProvider
 
 from . import config, repo
 from .adapters import ATS_TYPES
+from .db import now
 
 
 class _JSON(DefaultJSONProvider):
@@ -23,7 +24,23 @@ class _JSON(DefaultJSONProvider):
 
 
 _scan_lock = threading.Lock()
-_scan_state = {"running": False, "last": None}
+_scan_state = {"running": False, "last": None, "progress": None}
+
+
+def _track_scan():
+    """Progress of a manual scan, for the live window on the site."""
+    p = {"total": 0, "current": "", "results": [], "started_at": now(), "finished_at": None, "new": None, "error": ""}
+    _scan_state["progress"] = p
+
+    def update(total=None, current=None, result=None):
+        if total is not None:
+            p["total"] = total
+        if current is not None:
+            p["current"] = current
+        if result is not None:
+            p["results"] = [*p["results"], result]
+            p["current"] = ""
+    return p, update
 
 
 def create_app(serve_web: bool = True) -> Flask:
@@ -160,17 +177,32 @@ def create_app(serve_web: bool = True) -> Flask:
         if not _scan_lock.acquire(blocking=False):
             return jsonify(error="A scan is already running."), 409
 
+        from .updates import JOB
+        if JOB["state"] in ("running", "restarting"):
+            _scan_lock.release()
+            return jsonify(error="An update is being installed. Try again when it finishes."), 409
+        p, update = _track_scan()
+        _scan_state["running"] = True
+
         def work():
             from .scanner import run_scan
-            _scan_state["running"] = True
             try:
-                _scan_state["last"] = run_scan("manual", log=lambda *_: None)
+                _scan_state["last"] = run_scan("manual", log=lambda *_: None, progress=update)
+                p["new"] = _scan_state["last"].get("new", 0)
+            except Exception as e:
+                p["error"] = f"{type(e).__name__}: {str(e)[:200]}"
+                app.logger.exception("scan failed")
             finally:
+                p["current"], p["finished_at"] = "", now()
                 _scan_state["running"] = False
                 _scan_lock.release()
 
         threading.Thread(target=work, daemon=True).start()
         return jsonify(started=True), 202
+
+    @app.get("/api/scan")
+    def scan_progress():
+        return jsonify(running=_scan_state["running"], progress=_scan_state["progress"], now=now())
 
     @app.get("/api/schedule")
     def schedule_info():
@@ -180,8 +212,12 @@ def create_app(serve_web: bool = True) -> Flask:
 
     @app.get("/api/health")
     def health():
-        from . import __version__
-        return jsonify(ok=True, cloud=config.IS_CLOUD, version=__version__)
+        from . import __version__, runtime
+        return jsonify(ok=True, cloud=config.IS_CLOUD, version=__version__, service=runtime.is_service())
+
+    if not config.IS_CLOUD:
+        from .system_api import register
+        register(app, _scan_lock)
 
     # ---- static site (local only; Firebase Hosting serves web/ in the cloud)
     if serve_web:

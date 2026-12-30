@@ -10,6 +10,7 @@ from .adapters import ADAPTERS, Http
 from .db import J, now, placeholders, tx
 from . import regions as reg
 from . import salary as pay
+from . import updates
 from .scoring import Scorer, normalize_title
 
 
@@ -23,7 +24,9 @@ def recently_scanned(hours: float) -> bool:
     return datetime.now(timezone.utc) - started < timedelta(hours=hours)
 
 
-def run_scan(trigger: str = "cron", only: str | None = None, dry_run: bool = False, log=print) -> dict:
+def run_scan(trigger: str = "cron", only: str | None = None, dry_run: bool = False, log=print,
+             progress=lambda **kw: None) -> dict:
+    """`progress` is told about each step: total=, current= (company being scanned) and result= (one finished company)."""
     settings = repo.get_settings()
     if trigger in ("cron", "schedule") and not only and not dry_run:
         hours = float(settings["schedule"].get("min_hours_between", 20))
@@ -43,15 +46,17 @@ def run_scan(trigger: str = "cron", only: str | None = None, dry_run: bool = Fal
             "INSERT INTO scan_runs(trigger, started_at) VALUES (?, ?) RETURNING id", (trigger, now())).fetchone()["id"]
 
     per_source, errors, new_jobs, total_postings, total_matches = [], {}, [], 0, 0
+    companies = [c for c in companies if not only or only.lower() in c["name"].lower()]
+    progress(total=len(companies))
     for c in companies:
-        if only and only.lower() not in c["name"].lower():
-            continue
+        progress(current=c["name"])
         try:
             postings = ADAPTERS[c["ats_type"]](http, c["config"] or {}, sc["keywords"], int(sc.get("max_pages", 3)))
         except Exception as e:  # keep going; report per source
             msg = f"{type(e).__name__}: {str(e)[:200]}"
             errors[c["name"]] = msg
             per_source.append({"company": c["name"], "postings": 0, "matches": 0, "error": msg})
+            progress(result=per_source[-1])
             log(f"{c['name']:<22} ERROR {msg}")
             continue
         kept = []
@@ -66,6 +71,7 @@ def run_scan(trigger: str = "cron", only: str | None = None, dry_run: bool = Fal
         total_matches += len(kept)
         per_source.append({"company": c["name"], "postings": len(postings), "matches": len(kept), "error": None})
         log(f"{c['name']:<22} {len(postings):>4} postings {len(kept):>3} matches")
+        progress(result=per_source[-1])
         if dry_run:
             for p, r in sorted(kept, key=lambda x: -x[1].score)[:10]:
                 log(f"    [{r.match} {r.score}] {p.title} | {p.location} | {r.work_type} | {pay.label(p.salary) or 'pay not stated'}")
@@ -79,6 +85,8 @@ def run_scan(trigger: str = "cron", only: str | None = None, dry_run: bool = Fal
             con.execute("""UPDATE scan_runs SET finished_at = ?, state = ?, totals = ?, per_source = ?, errors = ?
                            WHERE id = ?""", (now(), state, J(summary), J(per_source), J(errors), run_id))
         notify(new_jobs, errors)
+    if not dry_run and not only:
+        updates.after_scan(settings, log)
     log(f"\n{summary['new']} new / {summary['matches']} matches / {summary['postings']} postings")
     return {"run_id": run_id, **summary, "errors": errors}
 

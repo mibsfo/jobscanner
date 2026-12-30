@@ -31,7 +31,7 @@ def cmd_setup(a) -> int:
 
 
 def cmd_serve(a) -> int:
-    from . import repo, scheduler
+    from . import repo, runtime, scheduler
     from .api import create_app
     from .db import migrate
     migrate()
@@ -39,8 +39,8 @@ def cmd_serve(a) -> int:
     port = a.port or config.API_PORT
     if not a.no_scheduler:
         scheduler.start_builtin()
-    print(f"JobScanner {__version__} at http://localhost:{port}   (data: {config.HOME})")
-    create_app().run(host=a.host, port=port, debug=False, threaded=True)
+    print(f"JobScanner {__version__} at http://localhost:{port}   (data: {config.HOME})", flush=True)
+    runtime.serve(create_app(), a.host, port)
     return 0
 
 
@@ -72,6 +72,44 @@ def cmd_schedule(a) -> int:
         print(scheduler.status())
         print(f"Time: {sched['time']}   built-in (while `jobscanner serve` runs): {'on' if sched['builtin'] else 'off'}")
         print(f"Command: {' '.join(scheduler.command())}")
+    return 0
+
+
+def cmd_service(a) -> int:
+    from . import service
+    if a.action == "install":
+        try:
+            print(service.install(a.host, a.port))
+        except RuntimeError as e:
+            print(e, file=sys.stderr)
+            return 1
+        print("If `jobscanner serve` is open in a terminal, stop it with Ctrl+C so this one can use the port.")
+    elif a.action == "remove":
+        print("\n".join(service.remove()) or "The background server isn't installed.")
+    else:
+        print(f"Background server: {service.status()}\nLog: {config.LOG_DIR / 'server.log'}")
+    return 0
+
+
+def cmd_update(a) -> int:
+    from . import service, updates
+    i = updates.check()
+    if i["error"]:
+        print(i["error"], file=sys.stderr)
+        return 1
+    if not i["available"]:
+        print(f"JobScanner {i['current']} is up to date.")
+        return 0
+    print(f"JobScanner {i['latest']} is available (you have {i['current']}).  {i['url']}")
+    if a.check:
+        return 0
+    try:
+        updates.apply(i["latest"], lambda s: print(f"  {s}..."))
+    except updates.UpdateError as e:
+        print(f"Not updated. {e}", file=sys.stderr)
+        return 1
+    print(f"Updated to {i['latest']}. " + ("The background server was restarted." if service.restart()
+          else "If `jobscanner serve` is running, restart it."))
     return 0
 
 
@@ -155,6 +193,16 @@ def main(argv=None) -> int:
     s.add_argument("--time", help="HH:MM, 24-hour (default 07:47)")
     s.set_defaults(fn=cmd_schedule)
 
+    s = sub.add_parser("service", help="run the website in the background from login on (optional)")
+    s.add_argument("action", nargs="?", choices=["install", "remove", "status"], default="status")
+    s.add_argument("--port", type=int)
+    s.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to reach it from your phone or other devices")
+    s.set_defaults(fn=cmd_service)
+
+    s = sub.add_parser("update", help="install the latest release")
+    s.add_argument("--check", action="store_true", help="only say whether there is one")
+    s.set_defaults(fn=cmd_update)
+
     s = sub.add_parser("doctor", help="check the install")
     s.set_defaults(fn=cmd_doctor)
 
@@ -173,7 +221,7 @@ def main(argv=None) -> int:
     s.add_argument("--limit", type=int, default=8, help="how many To Review roles to include (default 8)")
     s.set_defaults(fn=cmd_digest)
 
-    s = sub.add_parser("uninstall", help="remove the scheduled scan (and, with --delete-data, your data)")
+    s = sub.add_parser("uninstall", help="remove the scheduled scan and background server (and, with --delete-data, your data)")
     s.add_argument("--delete-data", action="store_true", help="also delete the data folder (asks first)")
     s.add_argument("--yes", action="store_true", help="don't ask for confirmation")
     s.set_defaults(fn=cmd_uninstall)

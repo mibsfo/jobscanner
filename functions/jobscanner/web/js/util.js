@@ -6,7 +6,7 @@ export const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)")
 // ------------------------------------------------------------------ api
 export async function api(path, opts = {}) {
   const res = await fetch(path, {
-    ...opts, headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+    ...opts, headers: { "Content-Type": "application/json", "X-JobScanner": "1", ...(opts.headers || {}) },
     body: opts.body && typeof opts.body !== "string" ? JSON.stringify(opts.body) : opts.body,
   });
   if (res.status === 204) return null;

@@ -6,7 +6,7 @@ jobscanner                     Git-checkout wrapper: makes .venv, runs the CLI w
 functions/                     All Python. Also the Firebase Functions source folder
   main.py                      Cloud Functions entry: wraps the Flask app
   jobscanner/
-    cli.py                     setup, serve, scan, schedule, doctor, where, catalog-check, import-v0
+    cli.py                     setup, serve, scan, schedule, service, update, doctor, where, catalog-check, import-v0
     config.py                  Data folder (JOBSCANNER_HOME), .env loading, DATABASE_URL default
     db.py                      Thin SQLite/Postgres layer: `?` placeholders, JSON/bool columns, migrations
     sql/sqlite.sql, postgres.sql  Schemas (idempotent)
@@ -23,7 +23,10 @@ functions/                     All Python. Also the Firebase Functions source fo
     api.py                     Flask REST API, also serves web/ locally
     presets.py, defaults.py    Wizard choices; settings for a fresh install
     doctor.py, legacy.py       Health check; import from the original version
-    uninstall.py               Removes the schedule and (optionally) the data folder
+    uninstall.py               Removes the schedule, background server and (optionally) the data folder
+    updates.py                 Finds releases on GitHub and installs them (git fast-forward or pip)
+    service.py, runtime.py     Optional background server; restarting and stopping the running one
+    system_api.py              Endpoints for the above, with stricter access checks
     web/                       Static site (no build step), bundled in the package
 tests/                         pytest, with saved job-board responses in tests/fixtures
 .github/workflows/             CI, weekly catalog check, tagged releases

@@ -17,8 +17,7 @@ jobscanner setup
 jobscanner serve         # http://localhost:8787
 ```
 
-Update with `pipx upgrade jobscanner` (or `pipx install --force git+https://github.com/mibsfo/jobscanner.git@v0.2.0`
-for a specific release), then `jobscanner setup` to apply schema changes.
+For a specific release: `pipx install --force git+https://github.com/mibsfo/jobscanner.git@v0.5.0`.
 
 ## Option B: git checkout
 
@@ -30,7 +29,6 @@ cd jobscanner
 ```
 
 `./jobscanner` is a small wrapper: it installs the project into `.venv` in editable mode and runs the same CLI.
-Update with `git pull && ./jobscanner setup`.
 
 ## Where your data lives
 
@@ -48,6 +46,43 @@ The folder holds `jobscanner.db` (SQLite), `.env` (optional settings, mode 600) 
 
 Open http://localhost:8787. The setup wizard asks for places, work arrangements, role types and companies,
 saves them and starts the first scan. Re-run it anytime from Settings, **Run setup again**.
+
+## Updating
+
+From 0.5.0 on, open Settings > System and press **Update and restart**, or run `jobscanner update`. After each daily
+scan JobScanner asks GitHub whether there is a newer release and shows a banner if so (turn this off on the same page).
+
+From 0.4.0 or older, update by hand once. Your data and settings stay where they are:
+
+| Installed with | Run, then restart `jobscanner serve` |
+| --- | --- |
+| git checkout | `git pull && ./jobscanner setup` |
+| pipx | `pipx upgrade jobscanner && jobscanner setup` |
+
+If `git pull` says the branches have diverged, your checkout predates December 29, 2026, when the project's history
+was rewritten. As long as you have no changes of your own to keep, run this inside the checkout. It replaces the code
+and leaves `data/` and `.env` alone:
+
+```bash
+git fetch origin && git reset --hard origin/main && ./jobscanner setup
+```
+
+The updater refuses to touch a git checkout with uncommitted changes or commits of its own.
+To follow a fork's releases instead, set `JOBSCANNER_REPO=owner/name` in the data folder's `.env`.
+
+## Run in the background (optional)
+
+```bash
+jobscanner service install                  # only this computer
+jobscanner service install --host 0.0.0.0   # also your phone and other devices on your network
+jobscanner service status
+jobscanner service remove
+```
+
+This keeps the website running from login on and restarts it if it stops: a launchd agent
+(`~/Library/LaunchAgents/io.github.jobscanner.server.plist`) on macOS, a systemd user service
+(`jobscanner-server.service`) on Linux. Settings > System has the same switch; it keeps the address and port the server
+was started with. Logs go to `logs/server.log` in the data folder. It is separate from the daily scan below.
 
 ## Schedule the daily scan
 
@@ -119,9 +154,11 @@ Don't install the schedule for a test copy unless you want two daily scans.
 ## Uninstall
 
 ```bash
-jobscanner uninstall                 # remove the scheduled scan; keep your data
+jobscanner uninstall                 # remove the scheduled scan and background server; keep your data
 jobscanner uninstall --delete-data   # also delete the data folder (asks you to type 'delete')
 ```
+
+Or use Settings > System > Uninstall, on the computer JobScanner runs on.
 
 `uninstall` removes whatever schedule is installed (launchd agent, systemd timer or crontab line), then
 prints the last step for how you installed it:
@@ -136,7 +173,7 @@ What is and isn't removed:
 
 | Item | Removed by |
 | --- | --- |
-| Scheduled scan | `jobscanner uninstall` |
+| Scheduled scan and background server | `jobscanner uninstall` |
 | Data folder (SQLite database, `.env`, logs) | `--delete-data`, or delete the folder shown by `jobscanner where` |
 | PostgreSQL database | Never automatic. `dropdb jobscanner && dropuser jobscanner` (the command prints the names) |
 | A test copy | `JOBSCANNER_HOME=~/jobscanner-test jobscanner uninstall --delete-data` |
@@ -150,7 +187,7 @@ Add `--yes` to skip the confirmation (for scripts).
 | Symptom | Fix |
 | --- | --- |
 | `jobscanner doctor` shows Database FIX | SQLite: check the data folder is writable. Postgres: start it; check `DATABASE_URL` |
-| Website says the server isn't reachable | Is `jobscanner serve` still running? |
+| Website says the server isn't reachable | Is `jobscanner serve` still running? In the background: `jobscanner service status` and `logs/server.log` |
 | A source fails on every scan | The site changed or blocks scripts. See Scans for the error; edit or pause the company in Settings |
 | Find a company returns nothing | Paste the careers page URL instead of the name, or add the company by hand |
 | Scheduled scan didn't run | `jobscanner schedule status`, then check `logs/scan.log` in the data folder |

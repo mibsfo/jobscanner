@@ -1,6 +1,7 @@
 // JobScanner front end. Plain ES modules, no build step.
 import { $, esc, reduceMotion, api, toast } from "./util.js";
 import { renderWizard } from "./wizard.js";
+import { loadSystem, tabSystem, watchScan } from "./system.js";
 
 const STATUS = {
   to_review: { label: "To Review", icon: "tray" },
@@ -93,7 +94,7 @@ function renderNav() {
 // ------------------------------------------------------------------ main render
 async function render(changedView = false) {
   document.body.classList.toggle("onboarding", state.route === "welcome");
-  if (state.route === "welcome") return renderWizard(() => { location.hash = "#/scans"; });
+  if (state.route === "welcome") return renderWizard(() => { location.hash = "#/scans"; watchScan(); });
   if (state.route === "settings") return renderSettings();
   if (state.route === "scans") return renderScans();
   if (!VIEWS[state.route]) state.route = "inbox";
@@ -378,13 +379,14 @@ function renderSheet() {
 }
 
 // ------------------------------------------------------------------ settings
-const TABS = { companies: "Companies", locations: "Locations", work: "Work type", scoring: "Scoring", salary: "Salary", schedule: "Schedule", rules: "Ignore rules" };
+const TABS = { companies: "Companies", locations: "Locations", work: "Work type", scoring: "Scoring", salary: "Salary", schedule: "Schedule", rules: "Ignore rules", system: "System" };
 async function renderSettings() {
   const tab = TABS[state.sub] ? state.sub : "companies";
   renderNav();
   $("#view").innerHTML = `<header class="page-head"><div><h1>Settings</h1><p>Choose which firms to scan and what counts as a match.</p></div>
-      <button class="btn" id="rerun"><i class="ph ph-magic-wand"></i>Run setup again</button></header>
-    <div class="tabs" role="tablist">${Object.entries(TABS).map(([k, l]) => `<a class="chip" role="tab" href="#/settings/${k}" aria-pressed="${k === tab}" style="text-decoration:none">${l}</a>`).join("")}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn primary" href="#/settings/system" ${tab === "system" ? 'aria-current="page"' : ""}><i class="ph ph-desktop"></i>System</a>
+        <button class="btn" id="rerun"><i class="ph ph-magic-wand"></i>Run setup again</button></div></header>
+    <div class="tabs" role="tablist">${Object.entries(TABS).filter(([k]) => k !== "system").map(([k, l]) => `<a class="chip" role="tab" href="#/settings/${k}" aria-pressed="${k === tab}" style="text-decoration:none">${l}</a>`).join("")}</div>
     <div id="tab"><div class="skeleton"></div></div>`;
   $("#rerun").onclick = async () => {
     await api("/api/settings/onboarding", { method: "PUT", body: { completed: false } });
@@ -394,7 +396,7 @@ async function renderSettings() {
     const [comp, settings, rules] = await Promise.all([api("/api/companies"), api("/api/settings"), api("/api/rules")]);
     state.companies = comp.companies; state.atsTypes = comp.ats_types; state.settings = settings; state.rules = rules;
   } catch (e) { $("#tab").innerHTML = `<div class="banner"><i class="ph-fill ph-warning-circle"></i>${esc(e.message)}</div>`; return; }
-  ({ companies: tabCompanies, locations: tabLocations, work: tabWork, scoring: tabScoring, salary: tabSalary, schedule: tabSchedule, rules: tabRules })[tab]();
+  ({ companies: tabCompanies, locations: tabLocations, work: tabWork, scoring: tabScoring, salary: tabSalary, schedule: tabSchedule, rules: tabRules, system: () => tabSystem(state.settings, saveSetting) })[tab]();
 }
 
 function tabCompanies() {
@@ -635,7 +637,7 @@ async function renderScans() {
       ${state.canScan ? `<button class="btn primary" id="scan" ${state.scanning ? "disabled" : ""}><i class="ph ph-arrows-clockwise"></i>${state.scanning ? "Scanning" : "Scan now"}</button>` : ""}</header>
     <section class="panel">${state.runs.length ? state.runs.map(run).join("") : `<div class="empty" style="padding:32px 0"><i class="ph ph-arrows-clockwise"></i><h2>No scans yet</h2><p>Run the first scan to fill your inbox.</p></div>`}</section>`;
   $("#scan")?.addEventListener("click", async () => {
-    try { await api("/api/scan", { method: "POST" }); toast("Scan started. This takes a few minutes."); renderScans(); }
+    try { await api("/api/scan", { method: "POST" }); renderScans(); watchScan(); }
     catch (e) { toast(e.message); }
   });
   clearTimeout(pollTimer);
@@ -675,5 +677,11 @@ $("#theme-toggle-m").onclick = toggleTheme;
   renderNav();
   api("/api/companies").then((c) => { state.companies = c.companies; state.atsTypes = c.ats_types; if (VIEWS[state.route]) renderJobsShell(), renderHead(), renderGrid(false); }).catch(() => {});
   api("/api/runs").then((r) => { state.runs = r.runs; renderNav(); }).catch(() => {});
+  loadSystem();
+  watchScan(async () => {              // when a scan started from the site finishes
+    if (state.route === "scans") return renderScans();
+    try { state.runs = (await api("/api/runs")).runs; renderNav(); } catch { /* the lists still refresh below */ }
+    if (VIEWS[state.route]) loadJobs();
+  });
   render(true);
 })();

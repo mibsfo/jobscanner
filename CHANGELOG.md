@@ -5,10 +5,23 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
 ### Added
 - Oracle Recruiting Cloud reader (`oracle`), with job board detection and an optional `location_id` to keep one
   country, state or city.
 - JPMorgan Chase in the company catalog (United States roles).
+- Updates: the daily scan looks for a new release and a banner links to the new Settings > System page, which has
+  **Check for updates** and **Update and restart**. `jobscanner update` does the same from a terminal. A git
+  checkout goes back to the previous version if the new one doesn't start.
+- Optional background server: Settings > System or `jobscanner service install` keeps the website running from
+  login on (launchd on macOS, systemd on Linux).
+- Uninstall from Settings > System, with the choice to keep or delete your data.
+- A live window shows each source while a manual scan runs, and the scan arrows turn until it finishes.
+
+### Changed
+- `jobscanner uninstall` also removes the background server, and leaves schedules that belong to another data
+  folder alone (uninstalling a test copy used to remove the real daily scan).
 
 ## [0.4.0] - 2026-12-29
 
