@@ -5,6 +5,21 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+## [0.7.0] - 2027-01-01
+
+### Added
+- Bulk actions in every list: tick cards one by one or use **Select all** / **Deselect all**, then pick Reviewed,
+  Applied, Ignore Similar, Ignore Location or Ignore Company from the **Action** menu. One Undo reverses the whole batch.
+- `POST /api/jobs/bulk` changes the status of many roles in one step.
+
+### Changed
+- Ignoring several roles of the same firm, place or title makes one ignore rule, and undoing that rule brings all of
+  them back.
+
+### Fixed
+- A role hidden by a rule no longer stays in Ignored after you mark it Reviewed or Applied.
+- The status menu opens on the first click again after you close it with Escape.
+
 ## [0.6.0] - 2026-12-30
 
 ### Added

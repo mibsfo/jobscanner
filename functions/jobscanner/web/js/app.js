@@ -41,7 +41,7 @@ function regionOptions() {
 const state = {
   route: "inbox", sub: null,
   filters: { match: [], work_type: [], company: "", q: "", sort: "score", region: loadRegion() },
-  jobs: [], counts: {}, companies: [], atsTypes: [], settings: null, rules: [], runs: [], scanning: false, canScan: true,
+  jobs: [], selected: new Set(), counts: {}, companies: [], atsTypes: [], settings: null, rules: [], runs: [], scanning: false, canScan: true,
   loading: false, error: null,
 };
 
@@ -98,6 +98,7 @@ async function render(changedView = false) {
   if (state.route === "settings") return renderSettings();
   if (state.route === "scans") return renderScans();
   if (!VIEWS[state.route]) state.route = "inbox";
+  if (changedView) state.selected.clear();
   renderJobsShell();
   await loadJobs(changedView);
 }
@@ -117,7 +118,7 @@ function belowFloor(j) {
   return Math.max(j.salary.max ?? 0, j.salary.min ?? 0) < f;
 }
 
-async function loadJobs(animate = false) {
+function jobsQuery() {
   const f = state.filters;
   const qs = new URLSearchParams({ view: state.route, sort: f.sort });
   if (f.match.length) qs.set("match", f.match.join(","));
@@ -125,10 +126,14 @@ async function loadJobs(animate = false) {
   if (f.company) qs.set("company", f.company);
   if (f.q) qs.set("q", f.q);
   if (f.region) qs.set("region", f.region);
+  return qs;
+}
+
+async function loadJobs(animate = false) {
   state.loading = !state.jobs.length || animate;
   if (state.loading) renderGrid(false);
   try {
-    const data = await api(`/api/jobs?${qs}`);
+    const data = await api(`/api/jobs?${jobsQuery()}`);
     state.jobs = data.jobs; state.counts = data.counts; state.error = null;
   } catch (e) { state.error = e.message; }
   state.loading = false;
@@ -167,6 +172,10 @@ function renderJobsShell() {
         </select>
       </div>
     </div>
+    <div class="bulk" id="bulk" hidden><div class="bulk-bar" role="group" aria-label="Bulk actions">
+      <button class="link-btn" id="sel-all">Select all</button><button class="link-btn" id="sel-none" hidden>Deselect all</button>
+      <span class="num" id="sel-count" role="status"></span>
+      <button class="btn" id="bulk-action" aria-haspopup="menu" disabled>Action<i class="ph ph-caret-down"></i></button></div></div>
     <div id="banner"></div>
     <section class="grid" id="grid" aria-live="polite"></section>`;
   let t;
@@ -190,6 +199,10 @@ function renderJobsShell() {
   $("#company").onchange = (e) => { f.company = e.target.value; loadJobs(); };
   $("#sort").onchange = (e) => { f.sort = e.target.value; loadJobs(); };
   $("#region").onchange = (e) => { f.region = e.target.value; saveRegion(f.region); loadJobs(true); };
+  $("#sel-all").onclick = () => { state.jobs.forEach((j) => state.selected.add(j.id)); syncSelection(); };
+  $("#sel-none").onclick = () => { state.selected.clear(); syncSelection(); };
+  $("#bulk-action").onclick = (e) => openBulkMenu(e.currentTarget);
+  new ResizeObserver(([en]) => $("#bulk")?.style.setProperty("--toolbar-h", `${Math.floor(en.target.offsetHeight)}px`)).observe($("#toolbar"));
   const io = new IntersectionObserver(([en]) => $("#toolbar")?.classList.toggle("stuck", !en.isIntersecting), { threshold: 1 });
   io.observe($(".page-head"));
 }
@@ -208,8 +221,10 @@ function cardHTML(j, i) {
   const w = WORK[j.workType] || WORK.unknown;
   const s = STATUS[j.status];
   const hidden = j.suppressedBy && j.status === "to_review";
-  return `<article class="card ${isNew(j) ? "is-new" : ""}" data-id="${j.id}" style="--i:${i};view-transition-name:job-${j.id}" tabindex="0" aria-label="${esc(j.title)} at ${esc(j.company.name)}">
-    <div class="card-top"><span class="company">${esc(j.company.name)}</span>${matchBadge(j.match)}</div>
+  const picked = state.selected.has(j.id);
+  return `<article class="card ${isNew(j) ? "is-new" : ""} ${picked ? "picked" : ""}" data-id="${j.id}" style="--i:${i};view-transition-name:job-${j.id}" tabindex="0" aria-label="${esc(j.title)} at ${esc(j.company.name)}">
+    <div class="card-top"><label class="pick"><input type="checkbox" ${picked ? "checked" : ""} aria-label="Select ${esc(j.title)} at ${esc(j.company.name)}"></label>
+      <span class="company">${esc(j.company.name)}</span>${matchBadge(j.match)}</div>
     <h3>${esc(j.title)}</h3>
     <div class="meta">
       ${j.location ? `<span class="loc"><i class="ph ph-map-pin"></i>${esc(j.location)}</span>` : ""}
@@ -229,8 +244,13 @@ function cardHTML(j, i) {
   </article>`;
 }
 
-function renderGrid(animate) {
+function renderGrid(animate) { drawGrid(animate); syncSelection(); }
+function drawGrid(animate) {
   const grid = $("#grid"); if (!grid) return;
+  if (!state.loading) {                                     // forget roles that are no longer in the list
+    const shown = new Set(state.jobs.map((j) => j.id));
+    state.selected.forEach((id) => shown.has(id) || state.selected.delete(id));
+  }
   $("#banner").innerHTML = state.error ? `<div class="banner"><i class="ph-fill ph-warning-circle"></i><span>${esc(state.error)}. Is the local server running and Postgres reachable?</span><button class="btn" id="retry">Retry</button></div>` : "";
   if (state.error) { $("#retry").onclick = () => loadJobs(true); }
   if (state.loading) {
@@ -252,12 +272,64 @@ function renderGrid(animate) {
   grid.innerHTML = state.jobs.map(cardHTML).join("");
 }
 
+// ------------------------------------------------------------------ bulk actions
+let bulkBusy = false;
+function syncSelection() {                                  // the bar, and the cards already on the page
+  const n = state.selected.size, bar = $("#bulk"); if (!bar) return;
+  bar.hidden = state.loading || !!state.error || !state.jobs.length;
+  bar.classList.toggle("on", n > 0);
+  $("#sel-all").hidden = n === state.jobs.length;
+  $("#sel-none").hidden = !n;
+  $("#sel-count").textContent = n ? `${n} selected` : "";
+  const b = $("#bulk-action");
+  b.disabled = !n || bulkBusy; b.classList.toggle("primary", n > 0);
+  b.innerHTML = bulkBusy ? '<i class="ph ph-circle-notch spin"></i>Saving' : 'Action<i class="ph ph-caret-down"></i>';
+  document.querySelectorAll(".card").forEach((c) => {
+    const on = state.selected.has(+c.dataset.id);
+    c.classList.toggle("picked", on); $(".pick input", c).checked = on;
+  });
+}
+document.addEventListener("change", (e) => {
+  if (!e.target.matches(".pick input")) return;
+  const id = +e.target.closest(".card").dataset.id;
+  e.target.checked ? state.selected.add(id) : state.selected.delete(id);
+  syncSelection();
+});
+
+const BULK = {
+  reviewed: "", applied: "", ignore_similar: "Hide these roles and future roles with near-identical titles",
+  ignore_location: "Hide these roles and others listed in the same locations", ignore_company: "Hide these firms' roles and stop scanning them",
+};
+function openBulkMenu(btn) {
+  openMenu(btn, Object.entries(BULK).map(([k, help]) => `${k === "ignore_similar" ? "<hr>" : ""}<button role="menuitem" data-set="${k}"><i class="ph ph-${STATUS[k].icon}"></i><span>${STATUS[k].label}${help ? `<small>${help}</small>` : ""}</span></button>`).join(""), bulkSet);
+  menuEl.querySelector("button").focus();
+}
+
+const nRoles = (n) => `${n} ${n === 1 ? "role" : "roles"}`;
+async function bulkSet(status) {
+  const ids = [...state.selected]; if (!ids.length || bulkBusy) return;
+  bulkBusy = true; syncSelection();
+  let r;
+  try { r = await api("/api/jobs/bulk", { method: "POST", body: { changes: ids.map((id) => ({ id, status })) } }); }
+  catch (e) { toast(e.message); }
+  bulkBusy = false;
+  if (!r) return syncSelection();
+  state.selected.clear();
+  await loadJobs();
+  if (!r.changed) return toast(`Already marked ${STATUS[status].label}`);
+  const extra = [r.hidden && `${r.hidden} more hidden`, r.paused.length && `${r.paused.length} ${r.paused.length === 1 ? "firm" : "firms"} paused`].filter(Boolean);
+  toast(`${nRoles(r.changed)} marked ${STATUS[status].label}${extra.length ? `, ${extra.join(", ")}` : ""}`, { label: "Undo", run: async () => {
+    try { await api("/api/jobs/bulk", { method: "POST", body: { changes: r.undo } }); toast("Restored"); } catch (e) { toast(e.message); }
+    if (VIEWS[state.route]) loadJobs();
+  } });
+}
+
 // ------------------------------------------------------------------ status changes
 document.addEventListener("click", (e) => {
   const card = e.target.closest(".card");
   if (!card) return;
   const job = state.jobs.find((j) => String(j.id) === card.dataset.id);
-  if (e.target.closest('[data-action="open"]')) return;
+  if (e.target.closest('[data-action="open"], .pick')) return;
   if (e.target.closest('[data-action="status"]')) { e.stopPropagation(); return openStatusMenu(e.target.closest("button"), job); }
   openSheet(job);
 });
@@ -267,25 +339,28 @@ document.addEventListener("keydown", (e) => {
 });
 
 let menuEl = null;
-function closeMenu() { menuEl?.remove(); menuEl = null; }
+function closeMenu() { menuEl?.remove(); menuEl = null; document.removeEventListener("click", closeMenu); }
 function openStatusMenu(btn, job) {
-  closeMenu();
   const opt = (k) => `<button role="menuitemradio" aria-checked="${job.status === k}" data-set="${k}"><i class="ph ph-${STATUS[k].icon}"></i><span>${STATUS[k].label}${STATUS[k].help ? `<small>${STATUS[k].help}</small>` : ""}</span></button>`;
+  openMenu(btn, opt("to_review") + opt("reviewed") + opt("applied") + "<hr>" + opt("ignore_similar") + opt("ignore_location") + opt("ignore_company"), (k) => setStatus(job, k));
+  menuEl.querySelector('[aria-checked="true"]')?.focus();
+}
+function openMenu(btn, html, pick) {
+  closeMenu();
   menuEl = document.createElement("div");
   menuEl.className = "menu"; menuEl.setAttribute("role", "menu");
-  menuEl.innerHTML = opt("to_review") + opt("reviewed") + opt("applied") + "<hr>" + opt("ignore_similar") + opt("ignore_location") + opt("ignore_company");
+  menuEl.innerHTML = html;
   document.body.append(menuEl);
   const r = btn.getBoundingClientRect(), mh = menuEl.offsetHeight, mw = menuEl.offsetWidth;
   const up = r.bottom + mh + 8 > innerHeight;
   menuEl.style.left = `${Math.min(r.left, innerWidth - mw - 8)}px`;
   menuEl.style.top = `${up ? r.top - mh - 6 : r.bottom + 6}px`;
   menuEl.style.setProperty("--origin", up ? "bottom left" : "top left");
-  menuEl.querySelector('[aria-checked="true"]')?.focus();
   menuEl.addEventListener("click", (e) => {
     const b = e.target.closest("[data-set]"); if (!b) return;
-    closeMenu(); setStatus(job, b.dataset.set);
+    closeMenu(); pick(b.dataset.set);
   });
-  setTimeout(() => document.addEventListener("click", closeMenu, { once: true }));
+  setTimeout(() => menuEl && document.addEventListener("click", closeMenu));
 }
 
 const VIEW_HAS = {
@@ -306,7 +381,7 @@ async function setStatus(job, status, { silent = false } = {}) {
   const rule = res.rule;
   const needsReload = rule || leaves;
   if (needsReload) {
-    const fresh = await api(`/api/jobs?${new URLSearchParams({ view: state.route, sort: state.filters.sort, ...(state.filters.match.length && { match: state.filters.match.join(",") }), ...(state.filters.work_type.length && { work_type: state.filters.work_type.join(",") }), ...(state.filters.company && { company: state.filters.company }), ...(state.filters.q && { q: state.filters.q }), ...(state.filters.region && { region: state.filters.region }) })}`);
+    const fresh = await api(`/api/jobs?${jobsQuery()}`);
     withTransition(() => { state.jobs = fresh.jobs; state.counts = fresh.counts; renderGrid(false); renderHead(); renderNav(); });
   } else {
     Object.assign(job, res.job);

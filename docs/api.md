@@ -7,6 +7,7 @@ All JSON. Locally at `http://localhost:8787/api`; deployed under the same path v
 | GET | `/api/jobs?view=&match=&work_type=&company=&q=&sort=` | `view`: inbox, reviewed, applied, ignored, all. `match`/`work_type` are comma lists. `sort`: score, newest, company. Returns `{jobs, counts}` |
 | GET | `/api/jobs/:id` | Job doc plus `raw`. Docs include `salary: {min, max, text}` (annual USD) or `null` |
 | PATCH | `/api/jobs/:id` | `{status?, notes?}`. Status one of `to_review, reviewed, applied, ignore_similar, ignore_location, ignore_company`. Returns `{job, rule, counts}` |
+| POST | `/api/jobs/bulk` | `{changes: [{id, status}]}`, up to 1,000, all or nothing. Unknown ids are skipped. Returns `{changed, hidden, paused, undo, counts}`; send `undo` back as `changes` to reverse it |
 | GET | `/api/counts` | Counts per view, `new_today`, `high_inbox` |
 | GET/POST | `/api/companies` | List (with `ats_types`) / create |
 | PATCH/DELETE | `/api/companies/:id` | Update (e.g. `{enabled:false}`) / delete with its roles |

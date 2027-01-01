@@ -36,6 +36,8 @@ def test_jobs_endpoints(client):
     r = client.get("/api/jobs?view=inbox&match=High,Medium&work_type=remote&q=x").json
     assert r["jobs"] == [] and "inbox" in r["counts"]
     assert client.patch("/api/jobs/999", json={"status": "applied"}).status_code == 404
+    assert client.post("/api/jobs/bulk", json={"changes": [{"id": 999, "status": "applied"}]}).json["changed"] == 0
+    assert client.post("/api/jobs/bulk", json=[]).status_code == 400
     assert client.put("/api/settings/schedule", json={"time": "06:15", "builtin": True, "min_hours_between": 12}).status_code == 200
     assert client.get("/api/schedule").json["settings"]["time"] == "06:15"
 

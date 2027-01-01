@@ -25,7 +25,7 @@ Runs on your machine. No accounts, no tracking, no third-party job site in the m
   Roles that don't state pay always stay. Pay is read from Greenhouse, Lever and Ashby, and from any posting text that has it.
 - **Match quality you can see.** Each role is scored and labeled High, Medium or Low match, by color and text.
 - **Triage that learns.** Mark roles To Review, Reviewed or Applied, or ignore them by similar title,
-  location or company. Ignoring hides matching roles now and in every future scan, and can be undone.
+  location or company, one at a time or many at once. Ignoring hides matching roles now and in every future scan, and can be undone.
 - **Works on any screen.** Cards on desktop and phone, light by default with a dark mode.
 - **Runs itself.** Two optional background services, each with its own switch in Settings: a daily crawler at the time
   you pick, and the website itself. They use launchd on macOS and systemd on Linux.

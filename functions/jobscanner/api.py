@@ -91,6 +91,11 @@ def create_app(serve_web: bool = True) -> Flask:
         body = request.get_json(force=True) or {}
         return jsonify(repo.update_job(job_id, status=body.get("status"), notes=body.get("notes")))
 
+    @app.post("/api/jobs/bulk")
+    def patch_jobs():
+        body = request.get_json(force=True)
+        return jsonify(repo.update_jobs(body.get("changes") if isinstance(body, dict) else None))
+
     @app.get("/api/counts")
     def counts():
         return jsonify(repo.view_counts())

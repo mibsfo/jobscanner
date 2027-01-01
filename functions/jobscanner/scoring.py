@@ -30,7 +30,10 @@ def similar(a_norm: str, b_norm: str, threshold: float = 0.82) -> bool:
         return False
     a, b = set(a_norm.split()), set(b_norm.split())
     jacc = len(a & b) / max(1, len(a | b))
-    return jacc >= threshold or SequenceMatcher(None, a_norm, b_norm).ratio() >= threshold + 0.08
+    if jacc >= threshold:
+        return True
+    m, need = SequenceMatcher(None, a_norm, b_norm), threshold + 0.08
+    return m.real_quick_ratio() >= need and m.quick_ratio() >= need and m.ratio() >= need    # cheap upper bounds first
 
 
 def match_label(score: int, thresholds: dict) -> str:

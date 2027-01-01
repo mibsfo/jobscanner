@@ -13,6 +13,7 @@ from .scoring import normalize_title, similar
 
 STATUSES = ["to_review", "reviewed", "applied", "ignore_similar", "ignore_location", "ignore_company"]
 IGNORE_KIND = {"ignore_similar": "similar", "ignore_location": "location", "ignore_company": "company"}
+MAX_BULK = 1000
 VIEWS = {
     "inbox": "j.status = 'to_review' AND j.suppressed_by IS NULL",
     "reviewed": "j.status = 'reviewed'",
@@ -272,27 +273,75 @@ def update_job(job_id: int, status: str | None = None, notes: str | None = None)
             raise LookupError(job_id)
         if notes is not None:
             con.execute("UPDATE jobs SET notes = ? WHERE id = ?", (notes, job_id))
-        rule = None
-        if status and status != job["status"]:
-            if status not in STATUSES:
-                raise ValueError(f"bad status {status}")
-            ts = now()
-            con.execute("UPDATE jobs SET status = ?, status_changed_at = ? WHERE id = ?", (status, ts, job_id))
-            con.execute("INSERT INTO status_history(job_id, from_status, to_status, changed_at) VALUES (?, ?, ?, ?)",
-                        (job_id, job["status"], status, ts))
-            if job["status"] in IGNORE_KIND:                     # leaving an ignore status: undo its rule
-                for r in con.execute("SELECT id FROM ignore_rules WHERE source_job_id = ? AND active = ?",
-                                     (job_id, True)).fetchall():
-                    _deactivate_rule(con, r["id"])
-            if status in IGNORE_KIND:
-                rule = _create_rule(con, IGNORE_KIND[status], job)
-        refresh_docs(con, "j.id = ? OR j.suppressed_by IS NOT NULL OR j.company_id = ?", (job_id, job["company_id"]))
+        rules = _set_statuses(con, [{"id": job_id, "status": status}])["rules"] if status else []
+        refresh_docs(con, "j.id = ?", (job_id,))
         doc = con.execute("SELECT doc FROM jobs WHERE id = ?", (job_id,)).fetchone()["doc"]
-    return {"job": doc, "rule": rule, "counts": view_counts()}
+    return {"job": doc, "rule": rules[0] if rules else None, "counts": view_counts()}
+
+
+def update_jobs(changes: list[dict]) -> dict:
+    """Change the status of many roles at once: all of them or, on an error, none. Unknown ids are skipped.
+    `undo` in the result is the `changes` list that puts everything back."""
+    if not isinstance(changes, list) or not 1 <= len(changes) <= MAX_BULK:
+        raise ValueError(f"Send between 1 and {MAX_BULK} changes.")
+    for c in changes:
+        if not isinstance(c, dict) or type(c.get("id")) is not int or not isinstance(c.get("status"), str):
+            raise ValueError("Each change needs an id and a status.")
+    with tx() as con:
+        out = _set_statuses(con, changes)
+    return {"changed": len(out["undo"]), "hidden": out["hidden"], "undo": out["undo"],
+            "paused": [r["label"] for r in out["rules"] if r["kind"] == "company"], "counts": view_counts()}
+
+
+def _set_statuses(con, changes: list[dict]) -> dict:
+    """Move roles to new statuses, keeping ignore rules in step. One rule covers all the roles it matches, so
+    ignoring ten roles of one firm makes one rule. Returns the new rules, how many other roles they hid, and `undo`."""
+    for c in changes:
+        if c["status"] not in STATUSES:
+            raise ValueError(f"bad status {c['status']}")
+    want = {c["id"]: c for c in changes}
+    fetch = lambda: {r["id"]: r for r in con.execute(
+        f"SELECT * FROM jobs WHERE id IN ({placeholders(len(want))})", tuple(want)).fetchall()}
+    before = fetch()
+    rules_changed = False
+    for jid, job in before.items():                              # leaving an ignore status: undo its rule
+        if job["status"] in IGNORE_KIND and want[jid]["status"] != job["status"]:
+            for r in con.execute("SELECT id FROM ignore_rules WHERE source_job_id = ? AND active = ?", (jid, True)).fetchall():
+                _deactivate_rule(con, r["id"])
+                rules_changed = True
+    ts, active = now(), {r["id"]: r for r in active_rules(con)}
+    moved = []
+    current = fetch()                                            # undoing a rule can have moved some of them
+    for jid in (i for i in want if i in current):
+        job, status = current[jid], want[jid]["status"]
+        if job["status"] == status:
+            continue
+        # A status chosen by hand beats a rule. Only undo hides a role again, if the rule is still there.
+        by = want[jid].get("suppressed_by") if status == "to_review" else None
+        con.execute("UPDATE jobs SET status = ?, status_changed_at = ?, suppressed_by = ? WHERE id = ?",
+                    (status, ts, by if by in active else None, jid))
+        con.execute("INSERT INTO status_history(job_id, from_status, to_status, changed_at) VALUES (?, ?, ?, ?)",
+                    (jid, job["status"], status, ts))
+        moved.append({**job, "status": status})
+    rules, hidden = [], 0
+    for job in moved:
+        kind = IGNORE_KIND.get(job["status"])
+        if kind and not any(_covers(r, job) for r in active.values() if r["kind"] == kind):
+            rule, n = _create_rule(con, kind, job)
+            active[rule["id"]] = rule
+            rules.append(rule)
+            hidden += n
+    if rules or rules_changed:
+        refresh_docs(con)
+    elif moved:
+        refresh_docs(con, f"j.id IN ({placeholders(len(moved))})", tuple(j["id"] for j in moved))
+    undo = [{"id": i, "status": j["status"], "suppressed_by": j["suppressed_by"]} for i, j in before.items()
+            if j["status"] != want[i]["status"]]
+    return {"rules": rules, "hidden": hidden, "undo": undo}
 
 
 # --------------------------------------------------------------------------- ignore rules
-def _create_rule(con, kind: str, job: dict) -> dict:
+def _create_rule(con, kind: str, job: dict) -> tuple[dict, int]:
     company = con.execute("SELECT * FROM companies WHERE id = ?", (job["company_id"],)).fetchone()
     if kind == "company":
         pattern, label, company_id = None, company["name"], company["id"]
@@ -305,8 +354,14 @@ def _create_rule(con, kind: str, job: dict) -> dict:
     rule = con.execute("""INSERT INTO ignore_rules(kind, company_id, pattern, label, source_job_id, created_at)
                           VALUES (?, ?, ?, ?, ?, ?) RETURNING *""",
                        (kind, company_id, pattern, label, job["id"], now())).fetchone()
-    _apply_rule(con, rule, exclude_job=job["id"])
-    return rule
+    return rule, _apply_rule(con, rule, exclude_job=job["id"])
+
+
+def _covers(rule: dict, job: dict) -> bool:
+    """Like rule_matches, but two blank locations also count as the same place."""
+    if rule["kind"] == "location" and not rule["pattern"]:
+        return not (job["location"] or "").strip()
+    return rule_matches(rule, job["company_id"], job["location"], job["title_norm"] or normalize_title(job["title"]))
 
 
 def rule_matches(rule: dict, company_id: int, location: str, title_norm: str) -> bool:
@@ -331,7 +386,17 @@ def _deactivate_rule(con, rule_id: int) -> None:
     con.execute("UPDATE ignore_rules SET active = ? WHERE id = ?", (False, rule_id))
     rule = con.execute("SELECT * FROM ignore_rules WHERE id = ?", (rule_id,)).fetchone()
     con.execute("UPDATE jobs SET suppressed_by = NULL WHERE suppressed_by = ?", (rule_id,))
-    if rule and rule["kind"] == "company":
+    if not rule:
+        return
+    # Roles ignored together share one rule, so they come back together, unless another rule still covers them.
+    status, others = f"ignore_{rule['kind']}", [r for r in active_rules(con) if r["kind"] == rule["kind"]]
+    for job in con.execute("SELECT * FROM jobs WHERE status = ? AND id <> ?", (status, rule["source_job_id"] or 0)).fetchall():
+        if _covers(rule, job) and not any(r["source_job_id"] == job["id"] or _covers(r, job) for r in others):
+            ts = now()
+            con.execute("UPDATE jobs SET status = 'to_review', status_changed_at = ? WHERE id = ?", (ts, job["id"]))
+            con.execute("INSERT INTO status_history(job_id, from_status, to_status, changed_at) VALUES (?, ?, 'to_review', ?)",
+                        (job["id"], status, ts))
+    if rule["kind"] == "company" and not any(r["company_id"] == rule["company_id"] for r in others):
         con.execute("UPDATE companies SET enabled = ? WHERE id = ?", (True, rule["company_id"]))
 
 

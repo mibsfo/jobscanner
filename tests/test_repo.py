@@ -113,3 +113,74 @@ def test_recent_scan_guard(db):
     with tx() as con:
         con.execute("INSERT INTO scan_runs(trigger, started_at, state, totals) VALUES (?, ?, ?, ?)", ("cron", now(), "ok", J({})))
     assert recently_scanned(20)
+
+
+def _bulk_setup():
+    onboard()
+    scan("acme", [Posting("1", "VP of Engineering", "u1", "Austin, TX"), Posting("2", "Director of Engineering", "u2", "Boston, MA"),
+                  Posting("3", "Head of Platform Engineering", "u3", "Boston, MA")])
+    scan("globex", [Posting("9", "Chief Technology Officer", "u9", "Austin, TX"), Posting("8", "VP Software", "u8", "Remote")])
+    return {j["title"]: j["id"] for j in repo.list_jobs("inbox")["jobs"]}
+
+
+def _bulk(ids_, status):
+    return repo.update_jobs([{"id": i, "status": status} for i in ids_])
+
+
+def _snapshot():
+    with tx() as con:
+        return con.execute("SELECT id, status, suppressed_by FROM jobs ORDER BY id").fetchall()
+
+
+def _enabled(slug):
+    return next(c for c in repo.list_companies() if c["slug"] == slug)["enabled"]
+
+
+def test_bulk_status_and_undo(db):
+    j = _bulk_setup()
+    before = _snapshot()
+    out = _bulk([j["VP of Engineering"], j["VP Software"], 9999], "reviewed")
+    assert out["changed"] == 2 and out["hidden"] == 0 and out["paused"] == [] and out["counts"]["reviewed"] == 2
+    assert ids("reviewed") == {"VP of Engineering", "VP Software"}
+    assert _bulk([j["VP Software"]], "reviewed")["changed"] == 0
+    repo.update_jobs(out["undo"])
+    assert _snapshot() == before and len(ids()) == 5
+
+
+def test_bulk_ignore_company_makes_one_rule_per_firm(db):
+    j = _bulk_setup()
+    repo.update_job(j["Head of Platform Engineering"], "applied")
+    before = _snapshot()
+    out = _bulk([j["VP of Engineering"], j["Director of Engineering"], j["Chief Technology Officer"]], "ignore_company")
+    assert sorted(out["paused"]) == ["Acme", "Globex"] and out["hidden"] == 1 and len(repo.list_rules()) == 2
+    assert ids() == set() and ids("applied") == {"Head of Platform Engineering"} and not _enabled("acme")
+    repo.update_jobs(out["undo"])
+    assert _snapshot() == before and repo.list_rules() == [] and _enabled("acme") and _enabled("globex")
+
+
+def test_removing_a_shared_rule_restores_every_role(db):
+    j = _bulk_setup()
+    _bulk([j["Director of Engineering"], j["Head of Platform Engineering"]], "ignore_location")
+    assert len(repo.list_rules()) == 1 and len(ids()) == 3
+    repo.delete_rule(repo.list_rules()[0]["id"])
+    assert len(ids()) == 5
+
+
+def test_bulk_from_ignored_shows_hidden_roles_again_and_undo_hides_them(db):
+    j = _bulk_setup()
+    repo.update_job(j["VP of Engineering"], "ignore_company")
+    before = _snapshot()
+    out = _bulk([j["Director of Engineering"], j["Head of Platform Engineering"]], "applied")
+    assert len(ids("applied")) == 2 and ids("ignored") == {"VP of Engineering"}
+    repo.update_jobs(out["undo"])
+    assert _snapshot() == before and len(ids("ignored")) == 3
+
+
+def test_bulk_is_all_or_nothing(db):
+    j = _bulk_setup()
+    before = _snapshot()
+    for bad in ([], None, [{"id": "1", "status": "applied"}], [{"id": 1}], [{"id": 1, "status": "applied"}] * 1001,
+                [{"id": j["VP Software"], "status": "applied"}, {"id": j["VP of Engineering"], "status": "nope"}]):
+        with pytest.raises(ValueError):
+            repo.update_jobs(bad)
+    assert _snapshot() == before
