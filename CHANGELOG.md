@@ -9,6 +9,9 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 - Pariveda Solutions in the company catalog (Ashby).
 - Zillow (Workday) and Compass (Greenhouse) in the company catalog, in a new "Real estate technology" group.
 
+### Fixed
+- The firm filter above the lists is in alphabetical order. Before, it was grouped by firm size first.
+
 ## [0.7.0] - 2027-01-01
 
 ### Added

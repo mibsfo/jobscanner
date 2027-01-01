@@ -150,7 +150,8 @@ function regionSelect() {
 function renderJobsShell() {
   const v = VIEWS[state.route];
   const f = state.filters;
-  const companyOpts = state.companies.map((c) => `<option value="${c.id}" ${String(c.id) === String(f.company) ? "selected" : ""}>${esc(c.name)}</option>`).join("");
+  const byName = [...state.companies].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }));
+  const companyOpts = byName.map((c) => `<option value="${c.id}" ${String(c.id) === String(f.company) ? "selected" : ""}>${esc(c.name)}</option>`).join("");
   const seg = ["High", "Medium", "Low"].map((m) => `<button data-match="${m}" aria-pressed="${f.match.includes(m)}">${m}</button>`).join("");
   const wt = Object.entries(WORK).filter(([k]) => k !== "unknown").map(([k, w]) =>
     `<button class="chip" data-wt="${k}" aria-pressed="${f.work_type.includes(k)}"><i class="ph ph-${w.icon}"></i>${w.label}</button>`).join("");
