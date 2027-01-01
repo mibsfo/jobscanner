@@ -284,6 +284,16 @@
             "slug": "thoughtworks"
           },
           "board_url": "https://jobs.ashbyhq.com/thoughtworks"
+        },
+        {
+          "slug": "pariveda",
+          "name": "Pariveda Solutions",
+          "category": "boutique",
+          "ats_type": "ashby",
+          "config": {
+            "slug": "pariveda"
+          },
+          "board_url": "https://jobs.ashbyhq.com/pariveda"
         }
       ]
     },
@@ -430,6 +440,33 @@
             "location_id": "300000000289738"
           },
           "board_url": "https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs"
+        }
+      ]
+    },
+    {
+      "group": "Real estate technology",
+      "companies": [
+        {
+          "slug": "zillow",
+          "name": "Zillow",
+          "category": "other",
+          "ats_type": "workday",
+          "config": {
+            "host": "zillow.wd5.myworkdayjobs.com",
+            "tenant": "zillow",
+            "site": "Zillow_Group_External"
+          },
+          "board_url": "https://zillow.wd5.myworkdayjobs.com/Zillow_Group_External"
+        },
+        {
+          "slug": "compass",
+          "name": "Compass",
+          "category": "other",
+          "ats_type": "greenhouse",
+          "config": {
+            "slug": "urbancompass"
+          },
+          "board_url": "https://www.compass.com/careers/"
         }
       ]
     }

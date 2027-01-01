@@ -5,6 +5,10 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+### Added
+- Pariveda Solutions in the company catalog (Ashby).
+- Zillow (Workday) and Compass (Greenhouse) in the company catalog, in a new "Real estate technology" group.
+
 ## [0.7.0] - 2027-01-01
 
 ### Added
